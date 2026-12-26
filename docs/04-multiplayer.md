@@ -22,13 +22,13 @@ O link é a chave da sala: quem o tiver pode entrar enquanto houver vaga.
 Texto JSON, em canal confiável e ordenado:
 
 ```json
-{ "v": 1, "seq": 12, "tipo": "ataque", "dados": { } }
+{ "v": 2, "seq": 12, "tipo": "ataque", "dados": { } }
 ```
 
 - `v`: versão do protocolo. Versões diferentes geram `recusa` com o pedido de recarregar a página.
-- `seq`: contador de cada jogador. Mensagem já processada é ignorada.
-- `sinal` não avança o `seq`: informa o último recebido e mede o tempo de resposta.
-- `teste` é um texto livre, provisório, usado só na prova de conexão (etapa 1).
+- `seq`: número da mensagem de jogo, contado por jogador. Repetida é ignorada; se faltar alguma, ela é pedida de novo.
+- `ola`, `recusa`, `sinal` e `retomar` são mensagens de conexão: levam `seq` 0 e não são guardadas.
+- Na etapa 2 só existe o ataque padrão. `preparo`, os números secretos de turno e os campos opcionais dos especiais entram na etapa 4.
 
 | Tipo | Quem envia | Conteúdo |
 |---|---|---|
@@ -41,10 +41,9 @@ Texto JSON, em canal confiável e ordenado:
 | `resultado` | Defensor | Turno, efeito de cada ordem, número secreto do turno |
 | `desistir` | Ambos | Motivo: desistência, inatividade (R-44) ou queda (R-45) |
 | `revelar` | Ambos | Frota, sal e posições dos escudos |
-| `veredito` | Ambos | Conferência correta ou lista de divergências |
 | `revanche` | Ambos | Pedido ou aceite |
-| `retomar` | Ambos | Identificador do jogador e último `seq` recebido |
-| `sinal` | Ambos | A cada 5 s: último `seq` recebido, hora do envio e se é resposta |
+| `retomar` | Ambos | Quantas mensagens de jogo já recebeu |
+| `sinal` | Ambos | A cada 5 s: hora do envio e se é resposta |
 
 ## 4. Uma partida, passo a passo
 
@@ -61,7 +60,7 @@ Anfitrião                                Convidado
    |-------------- preparo --------------->|   turno 2: convidado ataca
    |                 ...                   |
    |<------------- revelar --------------->|
-   |<------------- veredito -------------->|
+   |        (cada lado confere sozinho)    |
 ```
 
 Exemplo de `ataque`:
@@ -114,7 +113,7 @@ Campos opcionais de cada efeito:
 
 ## 5. Lacres e sorteios
 
-**Lacre** é um SHA-256 do conteúdo mais um sal aleatório de 32 bytes, gerados com a Web Crypto do navegador. Ele prova depois o que foi escolhido antes, sem revelar nada na hora.
+**Lacre** é um SHA-256 do conteúdo mais um sal aleatório de 32 bytes, com o sal gerado pela Web Crypto do navegador. O SHA-256 é próprio e síncrono, conferido contra o do Node nos testes. Ele prova depois o que foi escolhido antes, sem revelar nada na hora.
 
 - **Frota:** `SHA-256(JSON canônico da frota + sal)`. No JSON canônico, as peças vão em ordem alfabética de `id`, com campos na ordem `id`, `l`, `c`, `o` e sem espaços.
 - **Quem começa:** cada um lacra um número e depois o revela. O primeiro bit de `SHA-256(númeroAnfitrião + númeroConvidado + "inicio")` decide: 0 anfitrião, 1 convidado.
@@ -124,7 +123,7 @@ Campos opcionais de cada efeito:
 ## 6. Relógio
 
 - O jogador da vez controla o próprio prazo, guardado como **horário final**, não como contagem. Aba em segundo plano ou página recarregada não dá tempo extra.
-- O prazo começa quando o `preparo` chega e as animações do turno anterior terminam, com limite de 5 s de espera.
+- Cada turno tem 3 s de folga antes dos 60, para ver onde os tiros caíram.
 - Ao zerar, o navegador envia `ataque` com `porTempo: true` e as ordens já miradas. Sem nenhuma, `ordens` vai vazio e a vez passa (R-11).
 - O rival mostra o tempo estimado. Se nada chegar em 75 s, exibe "aguardando rival"; só trata como queda se o `sinal` também parar.
 
@@ -133,6 +132,7 @@ Campos opcionais de cada efeito:
 - **Queda:** 15 s sem `sinal` ou canal fechado. A partida pausa e o relógio do turno congela.
 - **Retorno:** o convidado tenta religar após 1, 2, 4 e 8 s, e depois a cada 8 s. O anfitrião tenta recuperar o mesmo código. O PeerJS pode responder `unavailable-id` por alguns instantes; basta insistir.
 - Ao voltar, os dois trocam `retomar` e reenviam o que faltou.
+- A mesma sala não abre em duas abas do mesmo navegador: a segunda espera a primeira fechar.
 - **Prazo:** cada jogador tem 3 minutos somados de ausência por partida. Depois disso, o rival pode vencer ou continuar esperando.
 - **Página recarregada:** a partida é lida do `localStorage`, na chave `batalha-naval:sala:<codigo>`, apagada após 24 h.
 - Se os dois fecharem a página, a partida só continua quando ambos reabrirem o mesmo link nos mesmos navegadores.

@@ -1,27 +1,13 @@
 // Cenário provisório: desenha um porto em formas simples e o repinta em pinceladas.
 // Será trocado pela arte definitiva (docs/02-experiencia.md, seção 10).
 
+import { esbocar, pincelar, sorteador } from './pintura';
+
 const LARGURA = 1600;
 const ALTURA = 900;
 const ESCALA = 5;
 
-function sorteador(semente: number): () => number {
-  let a = semente;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function esboco(l: number, a: number, r: () => number): ImageData | null {
-  const tela = document.createElement('canvas');
-  tela.width = l;
-  tela.height = a;
-  const c = tela.getContext('2d', { willReadFrequently: true });
-  if (!c) return null;
-
+function desenharPorto(c: CanvasRenderingContext2D, l: number, a: number, r: () => number): void {
   const horizonte = a * 0.46;
   const ceu = c.createLinearGradient(0, 0, 0, horizonte);
   ceu.addColorStop(0, '#3a352f');
@@ -84,7 +70,6 @@ function esboco(l: number, a: number, r: () => number): ImageData | null {
     c.ellipse(r() * l, a * (0.86 + r() * 0.16), 8 + r() * 26, 2 + r() * 5, 0, 0, 7);
     c.fill();
   }
-  return c.getImageData(0, 0, l, a);
 }
 
 export function pintarFundo(tela: HTMLCanvasElement): void {
@@ -94,40 +79,20 @@ export function pintarFundo(tela: HTMLCanvasElement): void {
   tela.height = ALTURA;
 
   const r = sorteador(1914);
-  const base = esboco(LARGURA / ESCALA, ALTURA / ESCALA, r);
+  const l = LARGURA / ESCALA;
+  const a = ALTURA / ESCALA;
+  const base = esbocar(l, a, (esboco) => desenharPorto(esboco, l, a, r));
   if (!base) return;
 
   c.fillStyle = '#3a352f';
   c.fillRect(0, 0, LARGURA, ALTURA);
-  c.lineCap = 'round';
-
-  // Das pinceladas largas às finas, como em uma pintura de verdade.
-  for (const [quantidade, comprimento, espessura] of [
+  const camadas = [
     [900, 130, 34],
     [2600, 64, 15],
     [5200, 30, 7],
-  ] as const) {
-    for (let i = 0; i < quantidade; i++) {
-      const x = r() * LARGURA;
-      const y = r() * ALTURA;
-      const p = (Math.floor(y / ESCALA) * base.width + Math.floor(x / ESCALA)) * 4;
-      const emPe = y > ALTURA * 0.2 && y < ALTURA * 0.46 && r() < 0.55;
-      const angulo = (emPe ? Math.PI / 2 : 0) + (r() - 0.5) * 0.7;
-      const dx = (Math.cos(angulo) * comprimento) / 2;
-      const dy = (Math.sin(angulo) * comprimento) / 2;
-      const cerdas = 4;
-      for (let k = 0; k < cerdas; k++) {
-        const luz = (r() - 0.5) * 30;
-        const desvio = (k / (cerdas - 1) - 0.5) * espessura;
-        const ox = -Math.sin(angulo) * desvio;
-        const oy = Math.cos(angulo) * desvio;
-        c.strokeStyle = `rgba(${base.data[p]! + luz + 4},${base.data[p + 1]! + luz},${base.data[p + 2]! + luz - 3},0.72)`;
-        c.lineWidth = espessura / cerdas + 1.5;
-        c.beginPath();
-        c.moveTo(x - dx + ox, y - dy + oy);
-        c.quadraticCurveTo(x + ox * 1.6, y + oy * 1.6 + (r() - 0.5) * 8, x + dx + ox, y + dy + oy);
-        c.stroke();
-      }
-    }
-  }
+  ] as const;
+  pincelar(c, base, ESCALA, camadas, r, {
+    // Os prédios são pintados de pé; céu e água, deitados.
+    angulo: (y) => (y > ALTURA * 0.2 && y < ALTURA * 0.46 && r() < 0.55 ? Math.PI / 2 : 0) + (r() - 0.5) * 0.7,
+  });
 }

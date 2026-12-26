@@ -1,14 +1,19 @@
-import { Conexao, type Estado, type Rota } from '../rede/conexao';
-import { TEXTO_MAXIMO, limparTexto, type MotivoRecusa } from '../rede/protocolo';
-import { esquecerSala, montarLink, type Sala } from '../rede/sala';
+import { Partida, type Salvo } from '../partida/partida';
+import { Conexao, type Estado } from '../rede/conexao';
+import type { MotivoRecusa } from '../rede/protocolo';
+import { esquecerSala, guardarPartida, guardarSala, montarLink, recuperarPartida, type Sala } from '../rede/sala';
+import { telaBatalha } from './batalha';
 import { el } from './dom';
+import { telaFim } from './fim';
+import { telaPosicionamento } from './posicionamento';
+import type { Contexto, Vista } from './vista';
 
 const TEXTOS: Record<Estado, [titulo: string, detalhe: string]> = {
   registrando: ['Abrindo a sala…', 'Isso leva alguns segundos.'],
   aguardando: ['Esperando seu amigo', 'Mande o link e deixe esta página aberta.'],
   conectando: ['Conectando…', 'Procurando o caminho entre os dois navegadores.'],
-  conectado: ['Conectados', 'A ligação direta está funcionando.'],
-  caiu: ['A conexão caiu', 'Tentando religar sozinho. Mantenham as duas páginas abertas.'],
+  conectado: ['Conectados', ''],
+  caiu: ['A conexão caiu', 'O relógio está parado. Tentando religar sozinho.'],
   'anfitriao-ausente': [
     'Quem convidou não está na sala',
     'Peça para a pessoa abrir a página. A entrada é automática quando ela voltar.',
@@ -23,7 +28,7 @@ const TEXTOS: Record<Estado, [titulo: string, detalhe: string]> = {
   ],
   'codigo-em-uso': [
     'Esta sala já está aberta',
-    'Ela parece aberta em outra aba. Para testar sozinho, abra o link em uma janela anônima.',
+    'Ela está em outra aba deste navegador. Feche a outra para continuar aqui. Para testar sozinho, abra o link em uma janela anônima.',
   ],
   recusado: ['Não foi possível entrar', ''],
   incompativel: ['Navegador sem suporte', 'Use uma versão atual do Chrome, Edge, Firefox ou Safari.'],
@@ -34,22 +39,141 @@ const RECUSAS: Record<MotivoRecusa, string> = {
   versao: 'As versões do jogo são diferentes. Os dois devem recarregar a página.',
 };
 
-const ROTAS: Record<Rota, string> = {
-  local: 'mesma rede',
-  direta: 'direta pela internet',
-  intermediada: 'por intermediário',
-  desconhecida: 'não identificada',
-};
-
-const COM_REPETICAO: Estado[] = ['anfitriao-ausente', 'bloqueado', 'sem-encontro', 'codigo-em-uso', 'caiu'];
+const COM_REPETICAO: Estado[] = ['anfitriao-ausente', 'bloqueado', 'sem-encontro', 'caiu'];
 
 export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () => void {
+  let estado: Estado = 'registrando';
+  let motivo: MotivoRecusa | undefined;
+  let conexao: Conexao | undefined;
+  let partida: Partida | undefined;
+  let vista: Vista | undefined;
+  let chaveDaVista = '';
+  let pulso: ReturnType<typeof setInterval> | undefined;
+  let soltarTrava: (() => void) | undefined;
+  let fechada = false;
+
+  const espera = telaEspera(sala, () => conexao?.tentarAgora(), sair);
+  const faixa = el('div', { class: 'faixa', role: 'alert' });
+  const palco = el('div', { class: 'palco' });
+
+  function sair(): void {
+    esquecerSala(sala.codigo);
+    aoSair();
+  }
+
+  const contexto = (p: Partida): Contexto => ({
+    partida: p,
+    rival: () => sala.nomeRival ?? 'Rival',
+    conectado: () => estado === 'conectado',
+    sair,
+  });
+
+  function desenhar(): void {
+    if (fechada) return;
+    const jogando = partida && sala.nomeRival && estado !== 'recusado' && estado !== 'incompativel';
+    if (!jogando) {
+      chaveDaVista = '';
+      vista = undefined;
+      app.className = '';
+      app.replaceChildren(espera.raiz);
+      espera.mostrar(estado, motivo);
+      return;
+    }
+    const { fase, numero } = partida!.estado;
+    const nome = fase === 'sorteando' ? 'posicionando' : fase;
+    if (chaveDaVista !== `${nome}${numero}`) {
+      chaveDaVista = `${nome}${numero}`;
+      const criar = { posicionando: telaPosicionamento, batalha: telaBatalha, fim: telaFim }[nome];
+      vista = criar(contexto(partida!));
+      palco.replaceChildren(vista.raiz);
+      document.title = 'Batalha Naval';
+    }
+    if (!palco.isConnected) {
+      app.className = 'jogando';
+      app.replaceChildren(faixa, palco);
+    }
+    const [titulo, detalhe] = TEXTOS[estado];
+    const texto = estado === 'conectado' ? '' : `${titulo}. ${detalhe}`;
+    if (faixa.textContent !== texto) faixa.textContent = texto;
+    vista!.atualizar();
+  }
+
+  function aoTeclar(evento: KeyboardEvent): void {
+    if (!(evento.target instanceof HTMLInputElement)) vista?.tecla?.(evento);
+  }
+
+  function iniciar(): void {
+    partida = new Partida(
+      {
+        anfitriao: sala.papel === 'anfitriao',
+        agora: Date.now,
+        salvar: (salvo) => guardarPartida(sala.codigo, salvo),
+        enviar: (mensagem, seq) => conexao?.enviar(mensagem, seq) ?? false,
+        aoMudar: () => partida && desenhar(),
+      },
+      recuperarPartida(sala.codigo) as Salvo | null,
+    );
+    conexao = new Conexao(sala, {
+      aoMudar: (novo, porque) => {
+        const antes = estado;
+        estado = novo;
+        motivo = porque;
+        if (novo === 'conectado') partida!.aoConectar();
+        else if (antes === 'conectado') partida!.aoCair();
+        desenhar();
+      },
+      aoConhecerRival: (nome) => {
+        sala.nomeRival = nome;
+        guardarSala(sala);
+      },
+      aoReceber: (envelope) => partida!.receber(envelope),
+      aoMedir: () => {},
+      aoTique: () => partida!.tique(),
+    });
+    pulso = setInterval(() => {
+      partida!.tique();
+      vista?.pulsar();
+    }, 250);
+    addEventListener('keydown', aoTeclar);
+    conexao.iniciar();
+    desenhar();
+  }
+
+  desenhar();
+  // Só uma aba pode conduzir a partida; duas gravariam por cima uma da outra.
+  if (navigator.locks) {
+    const demora = setTimeout(() => {
+      estado = 'codigo-em-uso';
+      desenhar();
+    }, 1_500);
+    void navigator.locks.request(`batalha-naval:${sala.codigo}`, () => {
+      clearTimeout(demora);
+      if (fechada) return;
+      estado = 'registrando';
+      iniciar();
+      return new Promise<void>((resolver) => (soltarTrava = resolver));
+    });
+  } else {
+    iniciar();
+  }
+
+  return () => {
+    fechada = true;
+    clearInterval(pulso);
+    removeEventListener('keydown', aoTeclar);
+    conexao?.encerrar();
+    soltarTrava?.();
+    app.className = '';
+    document.title = 'Batalha Naval';
+  };
+}
+
+function telaEspera(sala: Sala, tentar: () => void, sair: () => void) {
   const titulo = el('h1');
   const detalhe = el('p');
   const situacao = el('div', { role: 'status', class: 'situacao' }, titulo, detalhe);
-  const repetir = el('button', { type: 'button', click: () => conexao.tentarAgora() }, 'Tentar agora');
+  const repetir = el('button', { type: 'button', click: tentar }, 'Tentar agora');
   const aviso = el('p', { class: 'aviso' });
-
   const link = el('input', {
     id: 'convite',
     readonly: '',
@@ -80,97 +204,23 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
     el('label', { for: 'convite' }, 'Link de convite'),
     el('div', { class: 'linha' }, link, copiar),
   );
-
-  const rival = el('dd', { 'data-teste': 'rival' }, '—');
-  const latencia = el('dd', {}, 'medindo…');
-  const rota = el('dd', {}, 'medindo…');
-  const registro = el('ol', { class: 'registro', 'aria-live': 'polite', 'aria-label': 'Mensagens' });
-  const campo = el('input', { id: 'mensagem', maxlength: String(TEXTO_MAXIMO), autocomplete: 'off' });
-  const prova = el(
-    'div',
-    { class: 'prova' },
-    el(
-      'dl',
-      {},
-      el('div', {}, el('dt', {}, 'Rival'), rival),
-      el('div', {}, el('dt', {}, 'Resposta'), latencia),
-      el('div', {}, el('dt', {}, 'Ligação'), rota),
-    ),
-    el('p', { class: 'nota' }, 'O jogo ainda está em construção. Troquem mensagens para provar a conexão.'),
-    registro,
-    el(
-      'form',
-      {
-        submit: (evento) => {
-          evento.preventDefault();
-          const texto = limparTexto(campo.value, TEXTO_MAXIMO);
-          if (!texto || !conexao.enviar({ tipo: 'teste', dados: { texto } })) return;
-          anotar('Você', texto);
-          campo.value = '';
-        },
-      },
-      el('label', { for: 'mensagem' }, 'Mensagem'),
-      el('div', { class: 'linha' }, campo, el('button', { class: 'principal' }, 'Enviar')),
-    ),
+  const raiz = el(
+    'section',
+    { class: 'painel' },
+    situacao,
+    aviso,
+    convite,
+    el('div', { class: 'linha acoes' }, repetir, el('button', { type: 'button', click: sair }, 'Sair da sala')),
   );
-
-  function anotar(quem: string, texto: string): void {
-    registro.append(el('li', {}, el('strong', {}, `${quem}: `), texto));
-    while (registro.children.length > 50) registro.firstElementChild?.remove();
-    registro.scrollTop = registro.scrollHeight;
-  }
-
-  function mostrar(estado: Estado, motivo?: MotivoRecusa): void {
-    situacao.dataset.estado = estado;
-    titulo.textContent = TEXTOS[estado][0];
-    detalhe.textContent = motivo ? RECUSAS[motivo] : TEXTOS[estado][1];
-    repetir.hidden = !COM_REPETICAO.includes(estado);
-    convite.hidden = sala.papel !== 'anfitriao' || estado === 'conectado' || estado === 'codigo-em-uso';
-    prova.hidden = estado !== 'conectado' && estado !== 'caiu';
-    // O aviso de rede fica visível durante as novas tentativas, até conectar.
-    if (estado === 'bloqueado') aviso.textContent = 'A última tentativa foi barrada pela rede.';
-    if (estado === 'conectado') aviso.textContent = '';
-  }
-
-  const conexao = new Conexao(sala, {
-    aoMudar: mostrar,
-    aoConhecerRival: (nome) => (rival.textContent = nome),
-    aoReceber: (mensagem) => {
-      if (mensagem.tipo === 'teste') anotar(rival.textContent ?? 'Rival', mensagem.dados.texto);
+  return {
+    raiz,
+    mostrar(estado: Estado, motivo?: MotivoRecusa): void {
+      titulo.textContent = TEXTOS[estado][0];
+      detalhe.textContent = motivo ? RECUSAS[motivo] : TEXTOS[estado][1];
+      repetir.hidden = !COM_REPETICAO.includes(estado);
+      convite.hidden = sala.papel !== 'anfitriao' || estado === 'codigo-em-uso';
+      // O aviso de rede fica visível durante as novas tentativas, até conectar.
+      if (estado === 'bloqueado') aviso.textContent = 'A última tentativa foi barrada pela rede.';
     },
-    aoMedir: (ms, tipo) => {
-      latencia.textContent = `${ms} ms`;
-      rota.textContent = ROTAS[tipo];
-    },
-  });
-
-  app.replaceChildren(
-    el(
-      'section',
-      { class: 'painel' },
-      situacao,
-      aviso,
-      convite,
-      prova,
-      el(
-        'div',
-        { class: 'linha acoes' },
-        repetir,
-        el(
-          'button',
-          {
-            type: 'button',
-            click: () => {
-              esquecerSala(sala.codigo);
-              aoSair();
-            },
-          },
-          'Sair da sala',
-        ),
-      ),
-    ),
-  );
-  mostrar('registrando');
-  conexao.iniciar();
-  return () => conexao.encerrar();
+  };
 }

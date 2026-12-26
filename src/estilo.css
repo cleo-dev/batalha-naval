@@ -126,9 +126,14 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:hover:enabled {
   border-color: var(--papel);
   background: var(--lama);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 
 button.principal {
@@ -137,7 +142,7 @@ button.principal {
   color: var(--carvao);
 }
 
-button.principal:hover {
+button.principal:hover:enabled {
   background: var(--papel);
   border-color: var(--papel);
 }
@@ -159,10 +164,6 @@ button.principal:hover {
 
 .acoes {
   margin-top: 28px;
-}
-
-.situacao[data-estado='conectado'] h1 {
-  color: var(--petroleo);
 }
 
 .situacao h1 {
@@ -198,5 +199,630 @@ dd {
 @media (max-width: 520px) {
   .painel {
     padding: 24px 20px;
+  }
+}
+
+/* ---------- jogo ---------- */
+
+main.jogando {
+  display: block;
+  padding: 0;
+}
+
+.palco {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.faixa {
+  position: fixed;
+  z-index: 5;
+  inset: 0 0 auto;
+  padding: 10px 24px;
+  background: var(--laranja);
+  color: var(--carvao);
+  font: 600 1.0625rem/1.4 var(--rotulo);
+}
+
+.faixa:empty {
+  display: none;
+}
+
+.mesa {
+  display: grid;
+  gap: 16px;
+  height: 100%;
+  padding: 20px 24px;
+}
+
+.mesa .painel {
+  align-self: center;
+}
+
+.regiao {
+  container-type: size;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.regiao h2 {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  margin: 0;
+  font: 600 1.125rem/1.2 var(--rotulo);
+  text-shadow: 0 1px 3px var(--carvao);
+  pointer-events: none;
+}
+
+.leitura {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  margin: 0;
+  font: 600 1.75rem/1 var(--rotulo);
+  text-shadow: 0 1px 3px var(--carvao);
+  pointer-events: none;
+}
+
+.moldura {
+  --lado: min(66cqw, 116cqh);
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.plana .moldura {
+  --lado: min(92cqw, 86cqh);
+}
+
+.plano {
+  position: relative;
+  flex: none;
+  width: var(--lado);
+  height: var(--lado);
+  background: var(--agua-pintada) center / cover;
+  outline: 2px solid var(--neve-suja);
+  box-shadow: 0 0 0 10px rgb(22 19 15 / 0.55);
+  transform: rotateX(60deg) rotateZ(45deg);
+}
+
+.plana .plano {
+  transform: translate(8px, 10px);
+}
+
+.ativo .plano {
+  outline-color: var(--laranja);
+}
+
+.letras,
+.numeros {
+  position: absolute;
+  display: flex;
+  justify-content: space-around;
+  font: 600 clamp(0.6875rem, calc(var(--lado) / 36), 1rem) / 1 var(--rotulo);
+  text-shadow: 0 0 4px var(--carvao), 0 0 4px var(--carvao);
+}
+
+.letras span,
+.numeros span {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+
+.letras {
+  flex-direction: column;
+  inset: 0 auto 0 -22px;
+  width: 20px;
+}
+
+.numeros {
+  inset: -22px 0 auto;
+  height: 20px;
+}
+
+.mesa:not(.plana) :is(.letras, .numeros) span {
+  transform: rotateZ(-45deg);
+}
+
+.grade {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: repeat(14, 1fr);
+}
+
+.fileira {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+}
+
+.casa {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+  border: 0.5px solid rgb(230 220 200 / 0.28);
+  cursor: default;
+  touch-action: manipulation;
+}
+
+.posicionar .casa {
+  touch-action: none;
+}
+
+.ativo .casa {
+  cursor: crosshair;
+}
+
+.casa:hover:enabled {
+  background: transparent;
+  border-color: rgb(230 220 200 / 0.28);
+}
+
+.ativo .casa:hover {
+  background: rgb(232 119 46 / 0.4);
+}
+
+.casa:focus-visible {
+  z-index: 1;
+  outline-offset: -2px;
+}
+
+.casa.cursor {
+  background: rgb(232 119 46 / 0.5);
+  outline: 2px solid var(--papel);
+}
+
+.casa::after {
+  position: absolute;
+  inset: 22%;
+  content: none;
+}
+
+.casa[data-marca]::after {
+  content: '';
+}
+
+.casa[data-marca='agua']::after {
+  border: 2px solid var(--neve-suja);
+  border-radius: 50%;
+}
+
+.casa[data-marca='acerto']::after {
+  inset: 10%;
+  background:
+    linear-gradient(45deg, transparent 40%, var(--laranja) 40% 60%, transparent 60%),
+    linear-gradient(-45deg, transparent 40%, var(--laranja) 40% 60%, transparent 60%);
+  filter: drop-shadow(0 0 1.5px var(--carvao));
+}
+
+.mesa:not(.plana) .casa[data-marca='acerto']::after {
+  rotate: 45deg; /* desfaz o giro do plano, para o X continuar um X */
+}
+
+.casa[data-marca='afundado']::after {
+  inset: 36%;
+  background: var(--laranja);
+  border: 1px solid var(--carvao);
+}
+
+.casa[data-marca='boia']::after {
+  background: var(--neve-suja);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.casa[data-mira]::after {
+  content: attr(data-mira);
+  inset: 6%;
+  display: grid;
+  place-items: center;
+  background: var(--laranja);
+  border-radius: 50%;
+  color: var(--carvao);
+  font: 600 calc(var(--lado) / 24) / 1 var(--rotulo);
+}
+
+.mesa:not(.plana) .casa[data-mira]::after {
+  rotate: -45deg;
+}
+
+.nova::after {
+  animation: impacto 320ms var(--atraso, 0ms) backwards ease-out;
+}
+
+@keyframes impacto {
+  from {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+
+.pecas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.peca {
+  position: absolute;
+  background-size: 100% 100%;
+  transform-origin: 0 0;
+}
+
+.peca[data-o='v'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.peca[data-estado='valida'] {
+  z-index: 1;
+  background-color: rgb(63 175 166 / 0.45);
+  outline: 2px solid var(--petroleo);
+}
+
+.peca[data-estado='invalida'] {
+  z-index: 1;
+  background-color: rgb(232 119 46 / 0.45);
+  outline: 2px dashed var(--laranja);
+}
+
+.tempo {
+  display: block;
+  min-height: 1em;
+  font: 600 3rem/1 var(--rotulo);
+  font-variant-numeric: tabular-nums;
+}
+
+.tempo.urgente {
+  color: var(--laranja);
+}
+
+.posicionar {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+}
+
+.posicionar .tempo {
+  margin-bottom: 16px;
+}
+
+/* batalha */
+
+.batalha {
+  grid-template: 'topo topo' auto 'grande pequena' minmax(0, 1fr) 'grande lateral' minmax(0, 1fr) 'barra barra' auto / minmax(0, 1fr) minmax(280px, 26vw);
+  gap: 12px 20px;
+}
+
+.topo {
+  grid-area: topo;
+  display: flex;
+  align-items: center;
+  gap: 12px 32px;
+  padding: 12px 20px;
+  background: var(--lama-escura);
+  border-left: 6px solid var(--neve-suja);
+}
+
+[data-vez='eu'] .topo {
+  border-color: var(--laranja);
+}
+
+.topo > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.topo h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.recado {
+  margin: 4px 0 0;
+  min-height: 1.5em;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.placar {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.placar img {
+  display: block;
+  height: 14px;
+}
+
+.placar li[data-vivo='false'] {
+  opacity: 0.6;
+  background: linear-gradient(var(--laranja), var(--laranja)) center / 100% 2px no-repeat;
+}
+
+.batalha .regiao {
+  grid-area: pequena;
+}
+
+.batalha[data-destaque='inimigo'] .regiao:nth-of-type(1),
+.batalha[data-destaque='meu'] .regiao:nth-of-type(2) {
+  grid-area: grande;
+}
+
+.batalha::after {
+  content: attr(data-aviso);
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: 128px;
+  translate: -50% 0;
+  padding: 8px 18px;
+  background: var(--laranja);
+  color: var(--carvao);
+  font: 600 1.25rem/1.3 var(--rotulo);
+}
+
+.batalha:not([data-aviso])::after,
+.batalha[data-aviso='']::after {
+  display: none;
+}
+
+.lateral {
+  grid-area: lateral;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 16px;
+  background: var(--lama-escura);
+}
+
+.lateral .registro {
+  flex: 1;
+  max-height: none;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.registro li:first-child {
+  border-top: 0;
+}
+
+.registro b {
+  color: var(--neve-suja);
+  font: 600 1rem var(--rotulo);
+}
+
+.registro [data-autor='eu'] b {
+  color: var(--petroleo);
+}
+
+.lateral button {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 1rem;
+}
+
+.so-pequena {
+  display: none;
+}
+
+.barra {
+  grid-area: barra;
+  display: flex;
+  gap: 12px;
+}
+
+.navios {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.navio {
+  display: grid;
+  grid-template: 'nome alvo' auto 'imagem imagem' 26px 'casco casco' auto / 1fr auto;
+  align-items: center;
+  gap: 4px 8px;
+  height: 100%;
+  padding: 8px 12px;
+  background: var(--lama-escura);
+  border: 2px solid var(--lama);
+  text-align: left;
+  font-size: 1rem;
+}
+
+.navio[aria-pressed='true'] {
+  border-color: var(--laranja);
+}
+
+.navio:disabled[data-vivo='true'] {
+  opacity: 0.8;
+}
+
+.navio .nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.navio kbd {
+  color: var(--neve-suja);
+  font: inherit;
+}
+
+.navio img {
+  grid-area: imagem;
+  height: 22px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.navio .casco {
+  grid-area: casco;
+  color: var(--petroleo);
+  font-size: 0.75rem;
+  letter-spacing: 1px;
+}
+
+.navio .alvo {
+  color: var(--neve-suja);
+  font-weight: 500;
+}
+
+.navio .alvo[data-mira='true'] {
+  color: var(--laranja);
+}
+
+.atirar {
+  width: 190px;
+  height: auto;
+  font-size: 1.625rem;
+}
+
+.ajuste {
+  position: fixed;
+  z-index: 4;
+  inset: auto 0 0;
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  background: var(--carvao);
+}
+
+.ajuste button {
+  flex: 1 1 48px;
+  padding: 0 8px;
+}
+
+.ajuste .principal {
+  flex-grow: 3;
+}
+
+/* fim */
+
+.fim {
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr) minmax(0, 1fr);
+}
+
+[data-resultado='vitoria'] h1 {
+  color: var(--petroleo);
+}
+
+.conferencia {
+  margin: 24px 0 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--lama);
+  font-size: 0.9375rem;
+}
+
+.conferencia[data-certa='true'] {
+  border-color: var(--petroleo);
+}
+
+.conferencia[data-certa='false'] {
+  border-color: var(--laranja);
+}
+
+@media (max-width: 1240px) and (min-width: 900px) {
+  .navio .alvo {
+    grid-area: casco;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 899px) {
+  .palco {
+    height: auto;
+    min-height: 100dvh;
+  }
+
+  .mesa {
+    height: auto;
+    padding: 12px;
+  }
+
+  .regiao {
+    height: calc(100vw + 12px);
+    max-height: 72vh;
+  }
+
+  .posicionar,
+  .fim {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .batalha {
+    grid-template: 'topo' auto 'grande' auto 'barra' auto 'lateral' auto / minmax(0, 1fr);
+  }
+
+  .batalha[data-destaque='inimigo'] .regiao:nth-of-type(2),
+  .batalha[data-destaque='meu'] .regiao:nth-of-type(1) {
+    display: none;
+  }
+
+  .batalha::after {
+    bottom: 12px;
+    width: max-content;
+    max-width: calc(100% - 24px);
+  }
+
+  .topo {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+
+  .topo > div {
+    flex-basis: 60%;
+  }
+
+  .recado {
+    font-size: 0.875rem;
+  }
+
+  .tempo {
+    font-size: 2.25rem;
+  }
+
+  .so-pequena {
+    display: block;
+  }
+
+  .barra {
+    flex-direction: column;
+  }
+
+  .navios {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .navio {
+    grid-template: 'nome' auto 'imagem' 22px 'casco' auto 'alvo' auto / minmax(0, 1fr);
+    padding: 6px 8px;
+  }
+
+  .navio kbd {
+    display: none;
+  }
+
+  .atirar {
+    width: 100%;
+    min-height: 60px;
+  }
+
+  .lateral .registro {
+    max-height: 220px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nova::after {
+    animation: none;
   }
 }

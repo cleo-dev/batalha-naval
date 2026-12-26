@@ -21,9 +21,9 @@ Vem cedo porque é o maior risco do projeto.
 
 ## Etapa 2 · Batalha clássica online
 
-- [ ] Regras R-01 a R-17 e R-42 a R-45, só com ataque padrão.
-- [ ] Turno de 60 s, lacre da frota, retorno após queda e conferência final.
-- [ ] Telas com formas simples, sem arte.
+- [x] Regras R-01 a R-17 e R-42 a R-45, só com ataque padrão.
+- [x] Turno de 60 s, lacre da frota, retorno após queda e conferência final.
+- [x] Telas com peças provisórias, pintadas por código.
 
 **Pronto quando:** uma partida completa terminar online e T-01 a T-13, T-34, T-35 e T-40 a T-47 passarem.
 
@@ -32,7 +32,8 @@ Vem cedo porque é o maior risco do projeto.
 Pode andar junto com a etapa 2.
 
 - [ ] Produzir um navio, um retrato e a textura de água.
-- [ ] Montar o tabuleiro isométrico e a vista plana com eles.
+- [x] Montar o tabuleiro isométrico e a vista plana, ainda com peças provisórias.
+- [ ] Trocar as peças provisórias pelas definitivas.
 
 **Pronto quando:** você aprovar o visual e as casas continuarem legíveis no celular.
 

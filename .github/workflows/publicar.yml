@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  testar:
+  codigo:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,17 +26,28 @@ jobs:
       - run: npm ci
       - run: npm run tipos
       - run: npm run teste
-      - run: npx playwright install --with-deps chromium
-      - run: npm run teste:navegador
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: dist
 
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run teste:navegador
+
   publicar:
     if: github.ref == 'refs/heads/main'
-    needs: testar
+    needs: [codigo, navegador]
     runs-on: ubuntu-latest
     permissions:
       pages: write

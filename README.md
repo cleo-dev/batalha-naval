@@ -2,7 +2,7 @@
 
 Batalha 1v1 online, por turnos, com navios que acumulam energia e disparam especiais. Inspirada nas regras do Mega Batalha Naval, com visual próprio de pintura a óleo em uma cidade portuária em ruínas.
 
-**Situação:** em construção. Já dá para criar uma sala, convidar um amigo por link e provar a conexão; a batalha em si ainda não existe.
+**Situação:** em construção. Já dá para jogar a batalha clássica do começo ao fim, com tiros comuns, conferência e revanche. Energia, tiros especiais e a arte definitiva vêm a seguir.
 
 **Endereço:** https://cleo-dev.github.io/batalha-naval/
 

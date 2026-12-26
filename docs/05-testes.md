@@ -3,7 +3,7 @@
 ## 1. Camadas
 
 - **Regras (Vitest):** rápidos, sem navegador. Cobrem todas as regras de [01-regras.md](01-regras.md).
-- **Protocolo (Vitest):** duas partidas ligadas por um canal falso, que pode atrasar, repetir e derrubar mensagens.
+- **Partida e protocolo (Vitest):** duas partidas ligadas por um canal falso, que pode atrasar, repetir e derrubar mensagens.
 - **Navegador (Playwright):** dois navegadores reais jogando entre si, com um servidor PeerJS local.
 - **Manual:** arte, som, celular e redes de verdade.
 
@@ -51,11 +51,11 @@
 
 | Teste | Cenário e resultado esperado |
 |---|---|
-| T-40 | Mil partidas automáticas até o fim: os dois lados terminam com o mesmo estado e `veredito` correto |
+| T-40 | 300 partidas automáticas até o fim: os dois lados terminam com o mesmo estado e a conferência correta |
 | T-41 | Mensagens repetidas: nenhum efeito é aplicado duas vezes |
-| T-42 | Queda em cada ponto do turno, inclusive entre `ataque` e `resultado`: a partida é retomada igual (R-45) |
+| T-42 | 300 partidas com quedas e recargas em pontos aleatórios do turno, inclusive entre `ataque` e `resultado`: a partida é retomada igual (R-45) |
 | T-43 | Página recarregada durante a vez: o prazo não reinicia |
-| T-44 | Frota trocada após o `lacre`, ou `agua` no lugar de `acerto`: `veredito` aponta o turno |
+| T-44 | Frota trocada após o `lacre`, ou `agua` no lugar de `acerto`: a conferência aponta o turno, ou a frota trocada |
 | T-45 | Mensagens inválidas, enormes, fora do turno ou com nome em HTML: recusadas ou exibidas como texto |
 | T-46 | Terceiro jogador na sala: `recusa`. Versões diferentes: `recusa` com aviso para recarregar |
 | T-47 | Inspeção de tudo o que foi enviado antes de `revelar`: nenhuma posição não descoberta aparece |

@@ -9,6 +9,7 @@ export type Sala = {
   idJogador: string;
   /** Preenchido no anfitrião depois do primeiro convidado: a sala fica presa a ele. */
   idRival?: string;
+  nomeRival?: string;
   criadaEm: number;
 };
 
@@ -16,6 +17,7 @@ export type Sala = {
 const ALFABETO = 'abcdefghijkmnpqrstuvwxyz23456789';
 const VALIDADE = 24 * 60 * 60 * 1000;
 const CHAVE = 'batalha-naval:sala:';
+const CHAVE_PARTIDA = 'batalha-naval:partida:';
 const CHAVE_NOME = 'batalha-naval:nome';
 
 export function gerarCodigo(): string {
@@ -53,6 +55,7 @@ export function recuperarSala(codigo: string, agora = Date.now()): Sala | null {
 export function esquecerSala(codigo: string): void {
   try {
     localStorage.removeItem(CHAVE + codigo);
+    localStorage.removeItem(CHAVE_PARTIDA + codigo);
   } catch {
     // Nada a apagar.
   }
@@ -61,11 +64,29 @@ export function esquecerSala(codigo: string): void {
 export function limparSalasVencidas(agora = Date.now()): void {
   try {
     for (const chave of Object.keys(localStorage)) {
-      if (!chave.startsWith(CHAVE)) continue;
-      if (!recuperarSala(chave.slice(CHAVE.length), agora)) localStorage.removeItem(chave);
+      const prefixo = [CHAVE, CHAVE_PARTIDA].find((p) => chave.startsWith(p));
+      if (prefixo && !recuperarSala(chave.slice(prefixo.length), agora)) localStorage.removeItem(chave);
     }
   } catch {
     // Sem armazenamento, nada a limpar.
+  }
+}
+
+export function guardarPartida(codigo: string, salvo: { v: number }): void {
+  try {
+    localStorage.setItem(CHAVE_PARTIDA + codigo, JSON.stringify(salvo));
+  } catch {
+    // Igual à sala: sem armazenamento, recarregar a página perde a partida.
+  }
+}
+
+/** Devolve null para partidas gravadas em outro formato. */
+export function recuperarPartida(codigo: string): { v: number } | null {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_PARTIDA + codigo) ?? 'null') as { v: number } | null;
+    return salvo?.v === 2 ? salvo : null;
+  } catch {
+    return null;
   }
 }
 

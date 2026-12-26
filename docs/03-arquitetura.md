@@ -24,13 +24,13 @@ Não há servidor de jogo, banco de dados nem cadastro.
 |---|---|---|
 | Linguagem | TypeScript | Mesmas regras e tipos em todo o projeto |
 | Construção | Vite | Gera site estático, pronto para o Pages |
-| Tabuleiro | PixiJS | Muitas imagens pintadas, camadas e efeitos com bom desempenho |
+| Tabuleiro | Grade em HTML, inclinada por CSS na vista isométrica | Mira, teclado e leitor de tela funcionam igual nas duas vistas |
 | Painéis e textos | HTML e CSS, sem framework | Poucas telas; texto nítido e acessível |
 | Conexão | PeerJS sobre WebRTC | Resolve o encontro entre navegadores |
 | Testes | Vitest e Playwright | Regras isoladas e partida real com dois navegadores |
 | Hospedagem | GitHub Pages | Pedido do projeto |
 
-Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PixiJS 8.24.0, PeerJS 1.5.5, Vitest 5.1.2, Playwright 1.66.1, TypeScript 7.1.2. Confirmar a compatibilidade entre elas na criação do projeto e fixá-las no `package-lock.json`.
+Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PeerJS 1.5.5, Vitest 5.1.2, Playwright 1.66.1, TypeScript 7.1.2. Confirmar a compatibilidade entre elas na criação do projeto e fixá-las no `package-lock.json`.
 
 ## 3. Pastas
 
@@ -45,23 +45,21 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PixiJS 8.2
 │  ├─ regras/               funções puras, sem tela nem rede
 │  │  ├─ constantes.ts      todos os números do 01-regras
 │  │  ├─ pecas.ts           tamanhos, casas ocupadas, frota válida
-│  │  ├─ areas.ts           CRUZ21, DISCO37, linhas, ordem de impacto
-│  │  ├─ resolver.ts        salva + defesa = resultado
-│  │  ├─ energia.ts
-│  │  ├─ aleatorio.ts       sorteio a partir de uma semente
+│  │  ├─ salva.ts           ordens, resultado e o que cada lado enxerga
+│  │  ├─ (etapa 4)          areas.ts, energia.ts e aleatorio.ts
 │  │  └─ auditoria.ts       refaz a partida e confere
 │  ├─ partida/
-│  │  ├─ estado.ts          fases e transições
-│  │  ├─ relogio.ts         prazos por horário, não por contagem
-│  │  └─ memoria.ts         salva e recupera a partida
+│  │  ├─ estado.ts          estado = mensagens aplicadas em ordem
+│  │  └─ partida.ts         miras, prazos, gravação e reenvio
 │  ├─ rede/
 │  │  ├─ conexao.ts         único arquivo que conhece o PeerJS
 │  │  ├─ protocolo.ts       formatos e validação das mensagens
+│  │  ├─ sala.ts            código, link e memória local
 │  │  └─ lacre.ts           SHA-256, sal e números secretos
 │  ├─ tela/
-│  │  ├─ tabuleiro/         PixiJS: isométrico e vista plana
-│  │  ├─ paineis/
-│  │  └─ som.ts
+│  │  ├─ tabuleiro.ts       grade isométrica e plana
+│  │  ├─ navios.ts          peças pintadas por código
+│  │  └─ sala, posicionamento, batalha, fim
 │  └─ main.ts
 ├─ testes/
 │  ├─ regras/
@@ -72,6 +70,7 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PixiJS 8.2
 
 ## 4. Quem pode depender de quem
 
+- O estado nunca é guardado pronto: a partida grava a lista de mensagens e a reaplica ao retomar.
 - `regras` não importa nada de fora da própria pasta. Não usa relógio, `Math.random`, DOM nem rede.
 - `partida` usa `regras` e fala com a rede por uma interface.
 - `rede` não conhece a tela.

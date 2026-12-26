@@ -100,7 +100,7 @@ Cada mira fixada mostra o ícone do navio e pode ser desfeita com um clique. Bot
 Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x13 px: pequeno demais para o dedo. Por isso:
 
 - **Vista plana** é o padrão no celular: grade reta vista de cima, com casas de cerca de 25 px e a mesma pintura.
-- Tocar **seleciona** a casa e abre uma lupa com setas de ajuste; um segundo toque em "Fixar" confirma.
+- Tocar **seleciona** a casa e abre as setas de ajuste (a lupa fica para a etapa 5); um toque em "Fixar" confirma.
 - Pinça para zoom e arraste para mover.
 - Um botão alterna entre os tabuleiros; a barra de navios vira carrossel.
 - A vista plana também pode ser ligada no computador.
@@ -111,7 +111,7 @@ Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x1
 |---|---|---|
 | Água | Círculo vazado | `--neve-suja` |
 | Acerto | X grosso com fumaça | `--laranja` |
-| Afundado | Destroços pintados e contorno | `--laranja` |
+| Afundado | Destroços pintados e quadrado pequeno | `--laranja` |
 | Escudo | Hexágono | `--petroleo` |
 | Detectado (radar, sonar) | Losango com ponto | `--petroleo` |
 | Caminho livre (torpedo) | Traço curto | `--neve-suja` |

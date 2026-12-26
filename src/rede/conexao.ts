@@ -1,7 +1,7 @@
 // Único arquivo que conhece o PeerJS. Ver docs/04-multiplayer.md, seções 2, 7 e 9.
 
 import Peer, { type DataConnection, type PeerOptions } from 'peerjs';
-import { escreverMensagem, lerMensagem, type Mensagem, type MotivoRecusa } from './protocolo';
+import { escreverMensagem, lerMensagem, type Envelope, type Mensagem, type MotivoRecusa } from './protocolo';
 import { guardarSala, type Sala } from './sala';
 
 export type Estado =
@@ -22,8 +22,10 @@ export type Rota = 'local' | 'direta' | 'intermediada' | 'desconhecida';
 export type Ouvintes = {
   aoMudar(estado: Estado, motivo?: MotivoRecusa): void;
   aoConhecerRival(nome: string): void;
-  aoReceber(mensagem: Mensagem): void;
+  aoReceber(envelope: Envelope): void;
   aoMedir(latencia: number, rota: Rota): void;
+  /** Uma vez por segundo, mesmo com a aba em segundo plano. */
+  aoTique(): void;
 };
 
 const PREFIXO = 'batalha-naval-';
@@ -53,11 +55,11 @@ export class Conexao {
   private nova?: ReturnType<typeof setTimeout>;
   private tentativas = 0;
   private codigoOcupado = 0;
-  private seq = 0;
-  private ultimoSeq = 0;
   private ultimoRecebido = 0;
   private ultimoSinal = 0;
   private jaConectou = false;
+  /** O rival já se identificou neste canal. */
+  private apresentado = false;
   private encerrada = false;
 
   constructor(
@@ -67,14 +69,17 @@ export class Conexao {
 
   iniciar(): void {
     this.tique = new Worker(new URL('./tique.worker.ts', import.meta.url), { type: 'module' });
-    this.tique.onmessage = () => this.conferirSinal();
+    this.tique.onmessage = () => {
+      this.conferirSinal();
+      if (!this.encerrada) this.ouvintes.aoTique();
+    };
     this.abrirPeer();
   }
 
   /** Falso quando não há rival conectado: quem chama decide o que fazer. */
-  enviar(mensagem: Mensagem): boolean {
-    if (!this.canal?.open) return false;
-    this.escrever(this.canal, mensagem);
+  enviar(mensagem: Mensagem, seq: number): boolean {
+    if (!this.canal?.open || !this.apresentado) return false;
+    this.escrever(this.canal, mensagem, seq);
     return true;
   }
 
@@ -234,7 +239,7 @@ export class Conexao {
 
   private apresentar(canal: DataConnection): void {
     const { nome, idJogador } = this.sala;
-    this.ultimoSeq = 0;
+    this.apresentado = false;
     this.ultimoRecebido = Date.now();
     this.ultimoSinal = 0;
     this.escrever(canal, { tipo: 'ola', dados: { nome, idJogador } });
@@ -253,7 +258,7 @@ export class Conexao {
       case 'ola':
         this.jaConectou = true;
         this.tentativas = 0;
-        this.ultimoSeq = envelope.seq;
+        this.apresentado = true;
         clearTimeout(this.nova);
         this.ouvintes.aoConhecerRival(envelope.dados.nome);
         this.mudar('conectado');
@@ -266,9 +271,7 @@ export class Conexao {
         else this.sinalizar(canal, envelope.dados.hora, true);
         return;
       default:
-        if (envelope.seq <= this.ultimoSeq) return; // repetida
-        this.ultimoSeq = envelope.seq;
-        this.ouvintes.aoReceber(envelope);
+        if (this.apresentado) this.ouvintes.aoReceber(envelope);
     }
   }
 
@@ -299,12 +302,11 @@ export class Conexao {
   }
 
   private sinalizar(canal: DataConnection, hora: number, resposta: boolean): void {
-    this.escrever(canal, { tipo: 'sinal', dados: { ultimoSeq: this.ultimoSeq, hora, resposta } });
+    this.escrever(canal, { tipo: 'sinal', dados: { hora, resposta } });
   }
 
-  private escrever(canal: DataConnection, mensagem: Mensagem): void {
+  private escrever(canal: DataConnection, mensagem: Mensagem, seq = 0): void {
     if (!canal.open) return;
-    const seq = mensagem.tipo === 'sinal' ? this.seq : ++this.seq;
     void canal.send(escreverMensagem(mensagem, seq));
   }
 

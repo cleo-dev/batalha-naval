@@ -1,18 +1,34 @@
 // Formatos e validação das mensagens. Ver docs/04-multiplayer.md, seção 3.
 
-export const VERSAO_PROTOCOLO = 1;
+import { LADO, NAVIOS, type NavioId } from '../regras/constantes';
+import { PECAS, type Casa, type Peca } from '../regras/pecas';
+import type { Efeito, Ordem, Resultado } from '../regras/salva';
+
+export const VERSAO_PROTOCOLO = 2;
 export const TAMANHO_MAXIMO = 64 * 1024;
 export const NOME_MAXIMO = 20;
-export const TEXTO_MAXIMO = 200;
 
 export type MotivoRecusa = 'sala-cheia' | 'versao';
+export type MotivoDesistencia = 'desistencia' | 'inatividade' | 'queda';
 
-export type Mensagem =
+/** Mensagens de conexão: podem se perder e não são guardadas. */
+export type MensagemControle =
   | { tipo: 'ola'; dados: { nome: string; idJogador: string } }
   | { tipo: 'recusa'; dados: { motivo: MotivoRecusa } }
-  | { tipo: 'sinal'; dados: { ultimoSeq: number; hora: number; resposta: boolean } }
-  | { tipo: 'teste'; dados: { texto: string } };
+  | { tipo: 'sinal'; dados: { hora: number; resposta: boolean } }
+  | { tipo: 'retomar'; dados: { recebidas: number } };
 
+/** Mensagens da partida: numeradas, guardadas e reenviadas até chegarem. */
+export type MensagemJogo =
+  | { tipo: 'lacre'; dados: { frota: string; sorteio: string } }
+  | { tipo: 'sorteio'; dados: { numero: string } }
+  | { tipo: 'ataque'; dados: { turno: number; porTempo: boolean; ordens: Ordem[] } }
+  | { tipo: 'resultado'; dados: { turno: number } & Resultado }
+  | { tipo: 'desistir'; dados: { motivo: MotivoDesistencia } }
+  | { tipo: 'revelar'; dados: { frota: Peca[]; sal: string } }
+  | { tipo: 'revanche'; dados: Record<string, never> };
+
+export type Mensagem = MensagemControle | MensagemJogo;
 export type Envelope = Mensagem & { v: number; seq: number };
 
 export type Leitura =
@@ -31,12 +47,25 @@ export function limparTexto(texto: string, maximo: number): string {
   return [...limpo].slice(0, maximo).join('').trim();
 }
 
-function ehObjeto(valor: unknown): valor is Record<string, unknown> {
+type Objeto = Record<string, unknown>;
+
+function ehObjeto(valor: unknown): valor is Objeto {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
 }
 
-function ehContador(valor: unknown): valor is number {
-  return Number.isSafeInteger(valor) && (valor as number) >= 0;
+function ehContador(valor: unknown, maximo = Number.MAX_SAFE_INTEGER): valor is number {
+  return Number.isSafeInteger(valor) && (valor as number) >= 0 && (valor as number) <= maximo;
+}
+
+const ehHash = (valor: unknown): valor is string => typeof valor === 'string' && /^[0-9a-f]{64}$/.test(valor);
+const umDe = <T extends string>(valor: unknown, opcoes: readonly T[]): valor is T =>
+  typeof valor === 'string' && (opcoes as readonly string[]).includes(valor);
+
+/** Lista em que todos os itens são válidos, ou null. */
+function lista<T>(valor: unknown, maximo: number, ler: (item: unknown) => T | null): T[] | null {
+  if (!Array.isArray(valor) || valor.length > maximo) return null;
+  const itens = valor.map(ler);
+  return itens.includes(null) ? null : (itens as T[]);
 }
 
 /** Tudo o que vem do rival passa por aqui antes de ser usado. */
@@ -59,28 +88,76 @@ export function lerMensagem(bruto: unknown): Leitura {
   return mensagem ? { ok: true, envelope: { v: valor.v, seq: valor.seq, ...mensagem } } : INVALIDA;
 }
 
-function lerDados(tipo: unknown, dados: Record<string, unknown>): Mensagem | null {
+function lerDados(tipo: unknown, d: Objeto): Mensagem | null {
   switch (tipo) {
     case 'ola': {
-      if (typeof dados.nome !== 'string' || typeof dados.idJogador !== 'string') return null;
-      if (!/^[a-z0-9]{16}$/.test(dados.idJogador)) return null;
-      const nome = limparTexto(dados.nome, NOME_MAXIMO);
-      return nome ? { tipo, dados: { nome, idJogador: dados.idJogador } } : null;
+      if (typeof d.nome !== 'string' || typeof d.idJogador !== 'string') return null;
+      if (!/^[a-z0-9]{16}$/.test(d.idJogador)) return null;
+      const nome = limparTexto(d.nome, NOME_MAXIMO);
+      return nome ? { tipo, dados: { nome, idJogador: d.idJogador } } : null;
     }
     case 'recusa':
-      return dados.motivo === 'sala-cheia' || dados.motivo === 'versao'
-        ? { tipo, dados: { motivo: dados.motivo } }
-        : null;
+      return umDe(d.motivo, ['sala-cheia', 'versao']) ? { tipo, dados: { motivo: d.motivo } } : null;
     case 'sinal':
-      return ehContador(dados.ultimoSeq) && ehContador(dados.hora) && typeof dados.resposta === 'boolean'
-        ? { tipo, dados: { ultimoSeq: dados.ultimoSeq, hora: dados.hora, resposta: dados.resposta } }
+      return ehContador(d.hora) && typeof d.resposta === 'boolean'
+        ? { tipo, dados: { hora: d.hora, resposta: d.resposta } }
         : null;
-    case 'teste': {
-      if (typeof dados.texto !== 'string') return null;
-      const texto = limparTexto(dados.texto, TEXTO_MAXIMO);
-      return texto ? { tipo, dados: { texto } } : null;
+    case 'retomar':
+      return ehContador(d.recebidas) ? { tipo, dados: { recebidas: d.recebidas } } : null;
+    case 'lacre':
+      return ehHash(d.frota) && ehHash(d.sorteio) ? { tipo, dados: { frota: d.frota, sorteio: d.sorteio } } : null;
+    case 'sorteio':
+      return ehHash(d.numero) ? { tipo, dados: { numero: d.numero } } : null;
+    case 'ataque': {
+      const ordens = lista(d.ordens, NAVIOS.length, lerOrdem);
+      return ordens && ehContador(d.turno) && typeof d.porTempo === 'boolean'
+        ? { tipo, dados: { turno: d.turno, porTempo: d.porTempo, ordens } }
+        : null;
     }
+    case 'resultado': {
+      const efeitos = lista(d.efeitos, NAVIOS.length, lerEfeito);
+      const boias = lista(d.boias, 3, lerCasa);
+      return efeitos && boias && ehContador(d.turno) && typeof d.fim === 'boolean'
+        ? { tipo, dados: { turno: d.turno, efeitos, boias, fim: d.fim } }
+        : null;
+    }
+    case 'desistir':
+      return umDe(d.motivo, ['desistencia', 'inatividade', 'queda']) ? { tipo, dados: { motivo: d.motivo } } : null;
+    case 'revelar': {
+      const frota = lista(d.frota, PECAS.length, lerPeca);
+      return frota && ehHash(d.sal) ? { tipo, dados: { frota, sal: d.sal } } : null;
+    }
+    case 'revanche':
+      return { tipo, dados: {} };
     default:
       return null;
   }
+}
+
+function lerCasa(valor: unknown): Casa | null {
+  if (!ehObjeto(valor) || !ehContador(valor.l, LADO - 1) || !ehContador(valor.c, LADO - 1)) return null;
+  return { l: valor.l, c: valor.c };
+}
+
+function lerPeca(valor: unknown): Peca | null {
+  const casa = lerCasa(valor);
+  if (!casa || !ehObjeto(valor) || !umDe(valor.id, PECAS) || !umDe(valor.o, ['h', 'v'])) return null;
+  return { id: valor.id, l: casa.l, c: casa.c, o: valor.o };
+}
+
+function lerOrdem(valor: unknown): Ordem | null {
+  if (!ehObjeto(valor) || !umDe<NavioId>(valor.navio, NAVIOS) || valor.acao !== 'padrao') return null;
+  if (!ehObjeto(valor.alvo) || valor.alvo.tipo !== 'casa') return null;
+  const casa = lerCasa(valor.alvo.casa);
+  return casa ? { navio: valor.navio, acao: 'padrao', alvo: { tipo: 'casa', casa } } : null;
+}
+
+function lerEfeito(valor: unknown): Efeito | null {
+  if (!ehObjeto(valor) || !umDe<NavioId>(valor.navio, NAVIOS)) return null;
+  const casas = lista(valor.casas, 1, (item) => {
+    const casa = lerCasa(item);
+    return casa && ehObjeto(item) && umDe(item.estado, ['agua', 'acerto']) ? { ...casa, estado: item.estado } : null;
+  });
+  const afundados = lista(valor.afundados, 1, lerPeca);
+  return casas && afundados ? { navio: valor.navio, casas, afundados } : null;
 }

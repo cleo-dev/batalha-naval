@@ -21,18 +21,22 @@ describe('protocolo', () => {
     ['tipo desconhecido', cru({ tipo: 'xis', dados: {} })],
     ['tipo herdado de objeto', cru({ tipo: 'constructor', dados: {} })],
     ['sem dados', cru({ tipo: 'ola' })],
-    ['seq negativo', cru({ seq: -1, tipo: 'teste', dados: { texto: 'a' } })],
-    ['seq quebrado', cru({ seq: 1.5, tipo: 'teste', dados: { texto: 'a' } })],
+    ['seq negativo', cru({ seq: -1, tipo: 'revanche', dados: {} })],
+    ['seq quebrado', cru({ seq: 1.5, tipo: 'revanche', dados: {} })],
+    ['ataque fora do tabuleiro', cru({ tipo: 'ataque', dados: { turno: 1, porTempo: false, ordens: [{ navio: 'corveta', acao: 'padrao', alvo: { tipo: 'casa', casa: { l: 14, c: 0 } } }] } })],
+    ['boia atirando', cru({ tipo: 'ataque', dados: { turno: 1, porTempo: false, ordens: [{ navio: 'boia_1', acao: 'padrao', alvo: { tipo: 'casa', casa: { l: 1, c: 0 } } }] } })],
+    ['lacre curto', cru({ tipo: 'lacre', dados: { frota: 'ab', sorteio: 'ab' } })],
+    ['frota com peça inventada', cru({ tipo: 'revelar', dados: { frota: [{ id: 'canoa', l: 0, c: 0, o: 'h' }], sal: '0'.repeat(64) } })],
     ['nome vazio', cru({ tipo: 'ola', dados: { nome: '  ', idJogador: id } })],
     ['identificador inválido', cru({ tipo: 'ola', dados: { nome: 'Ana', idJogador: '../x' } })],
     ['motivo desconhecido', cru({ tipo: 'recusa', dados: { motivo: 'x' } })],
-    ['grande demais', cru({ tipo: 'teste', dados: { texto: 'a'.repeat(TAMANHO_MAXIMO) } })],
+    ['grande demais', cru({ tipo: 'revanche', dados: { texto: 'a'.repeat(TAMANHO_MAXIMO) } })],
   ])('recusa mensagem inválida: %s', (_nome, bruto) => {
     expect(lerMensagem(bruto)).toEqual({ ok: false, motivo: 'invalida' });
   });
 
   it('distingue versão diferente, mas entende a recusa em qualquer versão', () => {
-    expect(lerMensagem(cru({ v: 99, tipo: 'teste', dados: { texto: 'a' } }))).toEqual({ ok: false, motivo: 'versao' });
+    expect(lerMensagem(cru({ v: 99, tipo: 'revanche', dados: {} }))).toEqual({ ok: false, motivo: 'versao' });
     expect(lerMensagem(cru({ v: 99, tipo: 'recusa', dados: { motivo: 'versao' } })).ok).toBe(true);
   });
 

@@ -1,0 +1,176 @@
+# 02 · Experiência e direção de arte
+
+## 1. Conceito
+
+Uma guerra pequena e cansada na baía de uma cidade portuária em ruínas. Neve derretida, lama, ferrugem, água cinza. Tudo parece pintado a óleo, com pinceladas grossas; a interface é a única coisa nítida.
+
+**Nome, por enquanto:** *Batalha Naval*.
+
+**Referência de estilo definida para o projeto**
+
+> isometric oil painting, thick visible brushstrokes, muted grey-brown palette, decaying port city, slushy snow and mud, expressionist painted portraits, distorted smeared faces, halftone dot overlay, orange and teal UI accents
+
+**Fora do estilo**
+
+> clean cartoon, cel shading, bright saturated, pixel art, glossy 3D, anime
+
+Nome, personagens, textos, sons e imagens são originais. Nada é copiado do MegaJogos nem de outros jogos com estética parecida.
+
+## 2. Regra de ouro: pintura no mundo, nitidez na informação
+
+O estilo é turvo, e batalha naval exige ler casas pequenas com precisão. Por isso:
+
+- Cenário, navios e retratos são pintados. Grade, marcadores, números e textos são vetoriais e nítidos.
+- A água sob a grade tem pouco contraste. As pinceladas fortes ficam no cais, em volta do tabuleiro.
+- A retícula de pontos cobre cenário e retratos, **nunca** texto, grade ou marcadores.
+
+## 3. Cores
+
+| Token | Cor | Uso |
+|---|---|---|
+| `--carvao` | `#16130F` | Fundo da página, texto sobre botões coloridos |
+| `--lama-escura` | `#2A2520` | Painéis |
+| `--lama` | `#4A4138` | Bordas e áreas inativas |
+| `--agua` | `#3B4142` | Base da água |
+| `--papel` | `#E6DCC8` | Texto principal |
+| `--neve-suja` | `#B8AE9E` | Texto secundário |
+| `--laranja` | `#E8772E` | Ataque, acerto, urgência, botão principal |
+| `--petroleo` | `#3FAFA6` | Seus navios, defesa, informação, energia |
+
+Contraste calculado:
+
+- `--papel`: 13,6 sobre carvão, 11,2 sobre lama-escura e 7,6 sobre água.
+- `--neve-suja`: 8,5 sobre carvão e 6,9 sobre lama-escura.
+- `--laranja` e `--petroleo`: acima de 5 sobre carvão e lama-escura, bons para texto. Sobre `--lama` e `--agua` ficam entre 3,4 e 3,9: ali, só em ícones e marcadores.
+
+Laranja significa sempre "ataque" e petróleo sempre "defesa ou informação". Nenhuma informação depende só da cor.
+
+## 4. Tipografia
+
+- **Títulos e rótulos:** Barlow Condensed, peso 600, caixa alta com moderação.
+- **Textos:** Libre Baskerville.
+- **Números (relógio, energia):** Barlow Condensed com algarismos tabulares.
+
+As fontes ficam hospedadas no próprio site. Conferir a licença de cada uma ao incluí-las.
+
+## 5. Telas
+
+1. **Início:** cena do porto, nome do jogador, "Criar partida" e "Como jogar". Quem abre um link de convite vê "Entrar na partida".
+2. **Sala de espera:** link com botão "Copiar convite", estado da conexão e escolha do retrato.
+3. **Posicionamento:** seu tabuleiro grande, peças arrastáveis, "Girar", "Sortear", "Pronto" e relógio de 90 s.
+4. **Batalha:** tela principal, descrita abaixo.
+5. **Fim:** resultado, os dois tabuleiros revelados, conferência da partida, estatísticas e "Revanche".
+6. **Como jogar:** regras resumidas e catálogo de especiais, também acessível durante a partida.
+
+### Batalha no computador
+
+```
++--------------------------------------------------------------+
+| Retrato rival   Placar rival (6)      TURNO 7 · SUA VEZ  0:42 |
++------------------------------------------+-------------------+
+|                                          |  SEU TABULEIRO    |
+|          TABULEIRO INIMIGO               |  (reduzido)       |
+|          (isométrico, grande)            +-------------------+
+|                                          |  REGISTRO         |
+|                                          |  "D7: acerto"     |
++------------------------------------------+-------------------+
+| [6 navios: retrato, casco, energia]  | especiais |  ATIRAR 4/6|
++--------------------------------------------------------------+
+```
+
+No turno do rival, os tabuleiros trocam de destaque: o seu cresce, para você ver onde os tiros caem.
+
+### Como mirar
+
+1. Escolher o navio na barra inferior ou no próprio tabuleiro.
+2. Escolher a ação. O padrão é "Ataque padrão".
+3. Passar o cursor: a área aparece antes de confirmar, com o contorno exato.
+4. Clicar para fixar. O próximo navio sem alvo é selecionado sozinho.
+5. Clicar em "Atirar", que mostra quantos navios têm alvo.
+
+Cada mira fixada mostra o ícone do navio e pode ser desfeita com um clique. Botão direito ou `R` gira a área.
+
+### Relógio
+
+- 60 s, sempre visível. Aos 15 s fica laranja e pulsa; aos 5 s, toca um som.
+- Aviso fixo a partir dos 15 s: "Ao zerar, 4 navios vão atirar" ou "Ao zerar, você passa a vez".
+
+## 6. Celular
+
+Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x13 px: pequeno demais para o dedo. Por isso:
+
+- **Vista plana** é o padrão no celular: grade reta vista de cima, com casas de cerca de 25 px e a mesma pintura.
+- Tocar **seleciona** a casa e abre uma lupa com setas de ajuste; um segundo toque em "Fixar" confirma.
+- Pinça para zoom e arraste para mover.
+- Um botão alterna entre os tabuleiros; a barra de navios vira carrossel.
+- A vista plana também pode ser ligada no computador.
+
+## 7. Marcadores
+
+| Estado | Forma | Cor |
+|---|---|---|
+| Água | Círculo vazado | `--neve-suja` |
+| Acerto | X grosso com fumaça | `--laranja` |
+| Afundado | Destroços pintados e contorno | `--laranja` |
+| Escudo | Hexágono | `--petroleo` |
+| Detectado (radar, sonar) | Losango com ponto | `--petroleo` |
+| Caminho livre (torpedo) | Traço curto | `--neve-suja` |
+| Boia identificada | Triângulo | `--neve-suja` |
+
+## 8. Animação e som
+
+- A salva é mostrada em sequência, na ordem da R-12, em no máximo 5 s no total. Um clique pula.
+- Tiro: arco, impacto e marca em forma de pincelada. Navio afundado: a tinta "escorre" e vira destroços.
+- Com `prefers-reduced-motion`, os resultados aparecem de uma vez, sem tremor nem pulso.
+- Sons: mar e vento de fundo, disparo, água, impacto, naufrágio, radar, início da vez, alerta de tempo. Volume e mudo sempre à mão.
+
+## 9. Acessibilidade
+
+- Partida completa pelo teclado: setas movem a mira, `1` a `6` escolhem o navio, `Q W E` a ação, `R` gira, `Enter` fixa, `Ctrl+Enter` atira.
+- Leitor de tela anuncia vez, tempo restante aos 15 s e resultados ("D7, acerto").
+- Texto de no mínimo 16 px e alvos de toque de no mínimo 44 px, exceto as casas, que têm lupa.
+- Foco visível em petróleo com contorno de carvão.
+
+## 10. Produção da arte
+
+### Lista de imagens
+
+| Conjunto | Quantidade | Tamanho de origem |
+|---|---|---|
+| Cena do porto (início e fundo da batalha) | 2 | 2560x1440 |
+| Textura de água, repetível | 1 | 1024x1024 |
+| Navios e boia, em isométrico: intacto, avariado, destroços | 7 x 3 = 21 | até 1024x768, fundo transparente |
+| Navios e boia, vistos de cima: intacto, avariado, destroços | 7 x 3 = 21 | até 1024x512, fundo transparente |
+| Retratos de capitães | 8 | 768x1024 |
+| Ilustração de cada especial | 12 | 768x512 |
+| Textura de retícula, repetível | 1 | 256x256 |
+
+- Projeção isométrica 2:1, casa de 128x64 px na origem. A segunda orientação do navio é a primeira espelhada; por isso a luz vem do alto, sem lado marcado.
+- Entrega em WebP. Meta: até 4 MB no primeiro carregamento.
+
+### Textos para gerar imagens
+
+Base, no início de todos:
+
+```
+isometric oil painting, thick visible brushstrokes, muted grey-brown palette,
+decaying port city, slushy snow and mud, halftone dot overlay
+```
+
+Negativo, em todos:
+
+```
+clean cartoon, cel shading, bright saturated, pixel art, glossy 3D, anime, text, watermark
+```
+
+Complementos:
+
+- **Porto:** `wide view of a half-frozen harbour, rusted cranes, broken piers, low fog, empty calm water in the centre`
+- **Navio:** `single rusted aircraft carrier, 2:1 isometric view, soft overhead light, isolated on plain flat background` (trocar o tipo de navio)
+- **Avariado:** `same ship, burning deck, black smoke, torn hull`
+- **Destroços:** `same ship broken apart, half sunk, oil on water`
+- **Retrato:** trocar `isometric oil painting` por `expressionist painted portrait, distorted smeared face`, com `weary old navy captain, heavy coat, orange and teal accents`
+
+Gerar primeiro **um navio, um retrato e a água** e testar juntos na tela. Só produzir o resto depois de aprovar esse trio. O fundo transparente é recortado à parte, e a retícula é aplicada pelo jogo, não na imagem do navio, para não borrar em tamanhos pequenos.
+
+Enquanto a arte não existe, o jogo usa formas simples com as cores deste documento e um porto pintado por código (`src/tela/fundo.ts`).

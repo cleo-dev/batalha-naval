@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORTA = 4317;
+const PORTA_PEER = 9317;
+
+export default defineConfig({
+  testDir: 'testes/navegador',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  timeout: 45_000,
+  expect: { timeout: 15_000 },
+  use: {
+    baseURL: `http://127.0.0.1:${PORTA}/batalha-naval/`,
+    ...devices['Desktop Chrome'],
+    // Nesta máquina usa o Edge do Windows; no GitHub Actions, o Chromium do Playwright.
+    channel: process.env.CI ? undefined : 'msedge',
+    trace: 'retain-on-failure',
+  },
+  webServer: [
+    { command: `npx peerjs --host 127.0.0.1 --port ${PORTA_PEER}`, port: PORTA_PEER },
+    {
+      command: `npx vite --host 127.0.0.1 --port ${PORTA} --strictPort`,
+      port: PORTA,
+      env: { VITE_PEER_HOST: '127.0.0.1', VITE_PEER_PORT: String(PORTA_PEER) },
+    },
+  ],
+});

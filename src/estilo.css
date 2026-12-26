@@ -1,0 +1,202 @@
+:root {
+  --carvao: #16130f;
+  --lama-escura: #2a2520;
+  --lama: #4a4138;
+  --agua: #3b4142;
+  --papel: #e6dcc8;
+  --neve-suja: #b8ae9e;
+  --laranja: #e8772e;
+  --petroleo: #3fafa6;
+  --rotulo: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --texto: 'Libre Baskerville', Georgia, serif;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--carvao);
+  color: var(--papel);
+  font: 16px/1.6 var(--texto);
+}
+
+#fundo,
+.reticula {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#fundo {
+  object-fit: cover;
+}
+
+/* A retícula cobre só o cenário; os painéis ficam acima dela, nítidos. */
+.reticula {
+  background: radial-gradient(circle, rgb(22 19 15 / 0.5) 26%, transparent 30%) 0 0 / 5px 5px;
+  mix-blend-mode: multiply;
+}
+
+main {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  padding: 24px clamp(16px, 7vw, 112px);
+}
+
+.painel {
+  width: min(100%, 480px);
+  padding: 32px;
+  background: var(--lama-escura);
+  border-left: 6px solid var(--laranja);
+  box-shadow: 12px 14px 0 rgb(22 19 15 / 0.55);
+}
+
+h1 {
+  margin: 0 0 8px;
+  font: 600 clamp(2.25rem, 7vw, 3.25rem) / 1 var(--rotulo);
+  text-wrap: balance;
+}
+
+p {
+  margin: 0 0 20px;
+}
+
+.nota {
+  margin: 24px 0 0;
+  color: var(--neve-suja);
+  font-size: 0.875rem;
+}
+
+.erro,
+.aviso {
+  margin: 6px 0 0;
+  color: var(--laranja);
+}
+
+.erro {
+  min-height: 1.6em;
+}
+
+.aviso:empty {
+  display: none;
+}
+
+label,
+dt {
+  display: block;
+  font: 500 1.0625rem/1.4 var(--rotulo);
+  color: var(--neve-suja);
+}
+
+input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 12px;
+  background: var(--carvao);
+  color: var(--papel);
+  border: 1px solid var(--neve-suja);
+  border-radius: 0;
+  font: 1rem var(--texto);
+}
+
+button {
+  min-height: 48px;
+  padding: 0 20px;
+  background: transparent;
+  color: var(--papel);
+  border: 1px solid var(--neve-suja);
+  border-radius: 0;
+  font: 600 1.125rem var(--rotulo);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--papel);
+  background: var(--lama);
+}
+
+button.principal {
+  background: var(--laranja);
+  border-color: var(--laranja);
+  color: var(--carvao);
+}
+
+button.principal:hover {
+  background: var(--papel);
+  border-color: var(--papel);
+}
+
+:focus-visible {
+  outline: 3px solid var(--petroleo);
+  outline-offset: 3px;
+}
+
+.linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.linha > input {
+  flex: 1 1 200px;
+}
+
+.acoes {
+  margin-top: 28px;
+}
+
+.situacao[data-estado='conectado'] h1 {
+  color: var(--petroleo);
+}
+
+.situacao h1 {
+  font-size: clamp(2rem, 6vw, 2.5rem);
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.registro {
+  max-height: 200px;
+  overflow-y: auto;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.registro li {
+  padding: 6px 0;
+  border-top: 1px solid var(--lama);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .painel {
+    padding: 24px 20px;
+  }
+}

@@ -1,0 +1,83 @@
+# 05 · Testes
+
+## 1. Camadas
+
+- **Regras (Vitest):** rápidos, sem navegador. Cobrem todas as regras de [01-regras.md](01-regras.md).
+- **Protocolo (Vitest):** duas partidas ligadas por um canal falso, que pode atrasar, repetir e derrubar mensagens.
+- **Navegador (Playwright):** dois navegadores reais jogando entre si, com um servidor PeerJS local.
+- **Manual:** arte, som, celular e redes de verdade.
+
+## 2. Regras
+
+| Teste | Regra | Cenário e resultado esperado |
+|---|---|---|
+| T-01 | R-01, R-02 | Frota tem 6 navios e 3 boias, somando 29 casas de navio e 32 no total |
+| T-02 | R-03 | 10 mil frotas sorteadas: todas válidas |
+| T-03 | R-04 | Navios encostados: aceitos. Sobrepostos ou fora do tabuleiro: recusados |
+| T-04 | R-05, R-06 | Prazo zera com peça na mão: volta à última posição válida e fica pronto |
+| T-05 | R-07 | Mesmos números geram o mesmo sorteio nos dois lados; a revanche inverte |
+| T-06 | R-08 | Turno 1 com 4 ordens: recusado. Com 3: aceito, e os outros 3 navios ficam sem +75 |
+| T-07 | R-09, R-10 | Porta-Aviões e Cruzador usam especiais na mesma salva: aceito. Duas ordens do mesmo navio: recusado |
+| T-08 | R-11 | Tempo zera com 2 miras e 1 especial sem alvo: 2 ordens saem. Sem mira: `ordens` vazio e a vez passa |
+| T-09 | R-12 | Ordens embaralhadas são resolvidas do maior para o menor navio |
+| T-10 | R-13 | Após um acerto, casa vizinha pode ser atingida no turno seguinte do mesmo jogador |
+| T-11 | R-14, R-15 | Ataque padrão em casa já atingida: recusado. Artilharia sobre casa atingida: ignora só essa casa |
+| T-12 | R-16 | Corveta com 2 acertos: afunda e aparece em `afundados`. Com 1: só `acerto` |
+| T-13 | R-17 | Boia no canto A1: identificada só após A2 e B1 serem atingidas |
+| T-14 | R-18 | Navio com 950 que ganha 200 fica com 1000. Especial sem energia: recusado |
+| T-15 | R-19 | Passar o turno dá +75 a cada navio vivo e nada aos afundados |
+| T-16 | R-20, R-21 | Primeiro acerto em navio ou boia: +200. Segundo no mesmo navio: +75 |
+| T-17 | R-22 | Ganho por casa atingida: 83, 200, 250, 333, 333, 500 |
+| T-18 | R-23 | Água na diagonal de um navio: +20. A 2 casas: 0 |
+| T-19 | R-24, R-25 | Tiro no escudo não dá energia. `resultado` nunca contém energia |
+| T-20 | R-26, R-27 | `CRUZ21` tem 21 casas e `DISCO37` tem 37. Centradas em A1, sobram 8 e 13 |
+| T-21 | R-28 | Linha 1x8 mirada na borda é deslocada e mantém 8 casas |
+| T-22 | R-29 | Ordem de impacto: centro primeiro; empates por linha e coluna |
+| T-23 | R-30, R-32, R-33 | Atingem 8, 4 e 9 casas |
+| T-24 | R-31 | Pulso no turno 7: o mesmo jogador ataca no 9, e o rival não ganha +75 pelo turno perdido |
+| T-25 | R-34 | Cargas sobre Submarino e Cruzador: só o Submarino sofre; casas vazias não são marcadas |
+| T-26 | R-35, R-39 | Submarino na área: Radar não marca, Sonar marca. Nenhum informa o tipo |
+| T-27 | R-36 | Semente fixa gera sempre as mesmas casas. Em 10 mil sementes, a média fica entre 29% e 31% |
+| T-28 | R-37 | Míssil só em água: a Fragata é revelada assim mesmo |
+| T-29 | R-38 | Torpedo passa por boia e destroços, para no primeiro navio vivo e fura o escudo |
+| T-30 | R-38 | Linha sem navios: `parouEm` nulo e nenhuma casa marcada como atingida |
+| T-31 | R-40 | Artilharia Pesada (9 casas) sobre o escudo: 5 absorvidos e 4 passam, na ordem da R-29 |
+| T-32 | R-40 | Escudo sobre a Corveta: recusado. Segundo escudo: cancela o primeiro |
+| T-33 | R-41 | Uma casa do Porta-Aviões na área: peça inteira revelada. Submarino: não aparece |
+| T-34 | R-42 | Sexto navio afundado encerra, mesmo com boias intactas |
+| T-35 | R-43, R-44 | Desistir encerra. Três turnos seguidos vazios por tempo liberam o encerramento ao rival, sem forçar |
+
+## 3. Protocolo
+
+| Teste | Cenário e resultado esperado |
+|---|---|
+| T-40 | Mil partidas automáticas até o fim: os dois lados terminam com o mesmo estado e `veredito` correto |
+| T-41 | Mensagens repetidas: nenhum efeito é aplicado duas vezes |
+| T-42 | Queda em cada ponto do turno, inclusive entre `ataque` e `resultado`: a partida é retomada igual (R-45) |
+| T-43 | Página recarregada durante a vez: o prazo não reinicia |
+| T-44 | Frota trocada após o `lacre`, ou `agua` no lugar de `acerto`: `veredito` aponta o turno |
+| T-45 | Mensagens inválidas, enormes, fora do turno ou com nome em HTML: recusadas ou exibidas como texto |
+| T-46 | Terceiro jogador na sala: `recusa`. Versões diferentes: `recusa` com aviso para recarregar |
+| T-47 | Inspeção de tudo o que foi enviado antes de `revelar`: nenhuma posição não descoberta aparece |
+
+## 4. Navegador
+
+- **T-50** Criar sala, entrar pelo link, posicionar, jogar até o fim e pedir revanche.
+- **T-51** Fechar e reabrir uma das abas no meio da partida.
+- **T-52** Deixar o tempo zerar com e sem miras.
+- **T-53** Partida completa só pelo teclado.
+- **T-54** Vista plana em tela de 360 px: mirar, ajustar na lupa e fixar.
+- **T-55** Verificação automática de acessibilidade em todas as telas.
+
+## 5. Manual, antes de cada versão
+
+- Duas casas diferentes, com Wi-Fi nos dois lados.
+- Um lado no 4G: conecta ou mostra o aviso correto em 20 s.
+- Celular Android e iPhone reais.
+- Casas e marcadores legíveis sobre a pintura, inclusive em escala de cinza.
+
+## 6. Pronto para lançar quando
+
+1. Todos os testes automáticos passam no GitHub Actions.
+2. Dois amigos terminam 5 partidas seguidas sem erro.
+3. Uma pessoa que nunca jogou faz a primeira salva sem ajuda em até 2 minutos.

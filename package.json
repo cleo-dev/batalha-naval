@@ -1,0 +1,27 @@
+{
+  "name": "batalha-naval",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "tipos": "tsc --noEmit",
+    "build": "vite build",
+    "preview": "vite preview",
+    "teste": "vitest run",
+    "teste:navegador": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "6.0.0",
+    "@fontsource/libre-baskerville": "6.0.0",
+    "peerjs": "1.5.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "peer": "1.0.2",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

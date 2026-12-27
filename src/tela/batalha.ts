@@ -1,13 +1,14 @@
 import { vivosDe, type LanceDe } from '../partida/estado';
-import { LIMITE_TURNO_1, NAVIOS, NOMES, TEMPO_TURNO, type NavioId } from '../regras/constantes';
+import { LIMITE_TURNO_1, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, type NavioId } from '../regras/constantes';
 import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa } from '../regras/pecas';
+import { animarSalva, cronometrar } from './disparos';
 import { el } from './dom';
 import { imagemDaPeca } from './navios';
 import { meuQuadro, quadroInimigo } from './quadros';
 import { Tabuleiro } from './tabuleiro';
 import { alternarVista, confirmarNoBotao, movimentoReduzido, relogio, toque, vistaPlana, type Contexto, type Vista } from './vista';
 
-const PAUSA = 2_200; // para ver onde os tiros caíram antes de trocar o destaque
+const PAUSA = 1_100; // para ver onde os tiros caíram antes de trocar o destaque
 
 export function descreverLance({ autor, ordens, porTempo, resultado }: LanceDe, rival: string): string {
   const quem = autor === 'eu' ? 'Você' : rival;
@@ -22,11 +23,16 @@ export function descreverLance({ autor, ordens, porTempo, resultado }: LanceDe, 
 
 export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   let selecionado: NavioId | null = null;
+  let lancesAnimados = -1;
   let turnoVisto = 0;
   let lancesVistos = 0;
   let destaque: 'inimigo' | 'meu' = partida.estado.vez === 'eu' ? 'inimigo' : 'meu';
   let troca: ReturnType<typeof setTimeout> | undefined;
   let cursor: number | null = null;
+  /** Até quando a última salva está no ar; antes disso o resultado não é contado. */
+  let noArAte = 0;
+  let atrasos: Map<number, number> | undefined;
+  let interromper: (() => void) | undefined;
 
   const inimigo = new Tabuleiro('Tabuleiro inimigo', { escolher: tocarInimigo });
   const meu = new Tabuleiro('Seu tabuleiro', {
@@ -58,7 +64,7 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
       'button',
       { type: 'button', class: 'navio', click: () => selecionar(id) },
       el('span', { class: 'nome' }, el('kbd', {}, String(n + 1)), ` ${NOMES[id]}`),
-      el('img', { src: imagemDaPeca(id), alt: '' }),
+      el('img', { src: imagemDaPeca(id), alt: '', style: `width:${((TAMANHOS[id][1] + 0.7) / 6.7) * 84}%` }),
       casco,
       alvo,
     );
@@ -144,47 +150,86 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     const proximo = estado.vez === 'eu' ? 'inimigo' : 'meu';
     clearTimeout(troca);
     if (!estado.lances.length || movimentoReduzido.matches) destaque = proximo;
-    else troca = setTimeout(() => destacar(proximo), PAUSA);
+    else troca = setTimeout(() => destacar(proximo), Math.max(0, noArAte - Date.now()) + PAUSA);
+  }
+
+  /** Mostra no ar a salva que acabou de ser resolvida. */
+  function acompanharTiros(): void {
+    const { lances } = partida.estado;
+    const lance = lances.at(-1);
+    const primeiraVez = lancesAnimados < 0;
+    if (lances.length === lancesAnimados) return;
+    lancesAnimados = lances.length;
+    atrasos = undefined;
+    interromper?.();
+    if (!lance || primeiraVez || movimentoReduzido.matches || document.hidden) return;
+    const salva = cronometrar(lance.resultado.efeitos);
+    if (!salva.total) return;
+
+    const meuTiro = lance.autor === 'eu';
+    destaque = meuTiro ? 'inimigo' : 'meu';
+    ({ atrasos } = salva);
+    noArAte = Date.now() + salva.total;
+    const alvo = meuTiro ? inimigo : meu;
+    interromper = animarSalva(
+      raiz,
+      salva,
+      ({ efeito }, n) => {
+        if (!meuTiro) return { x: innerWidth * (0.12 + 0.13 * n), y: -30 }; // vem de fora, sem entregar a posição
+        const q = botoes.find((b) => b.id === efeito.navio)!.botao.getBoundingClientRect();
+        return { x: q.left + q.width / 2, y: Math.min(q.top + 24, innerHeight + 30) };
+      },
+      (i) => alvo.pontoDaCasa(i),
+      () => alvo.raiz.querySelector<HTMLElement>('.plano')!.offsetWidth / 14,
+    );
+    setTimeout(() => {
+      atrasos = undefined;
+      atualizar();
+    }, salva.total);
   }
 
   function atualizar(): void {
     const { estado } = partida;
-    if (estado.fase !== 'batalha') return;
+    if (estado.fase !== 'batalha' && estado.fase !== 'fim') return;
+    acompanharTiros();
     acompanharTurno();
+    const noAr = Date.now() < noArAte;
     const { minhaVez, miras } = partida;
     const vivos = vivosDe(estado, 'eu');
 
-    raiz.classList.toggle('plana', vistaPlana());
+    const plana = vistaPlana();
     raiz.dataset.destaque = destaque;
     raiz.dataset.vez = minhaVez ? 'eu' : 'rival';
-    vista.textContent = vistaPlana() ? 'Vista isométrica' : 'Vista plana';
+    vista.textContent = plana ? 'Vista isométrica' : 'Vista plana';
     trocar.textContent = destaque === 'meu' ? 'Ver o inimigo' : 'Ver o seu';
 
     const numero = new Map([...miras].map(([id, casa]) => [indice(casa), String(NAVIOS.indexOf(id) + 1)]));
-    inimigo.atualizar({ ...quadroInimigo(estado), miras: numero, cursor, ativo: minhaVez });
-    meu.atualizar(meuQuadro(estado));
+    inimigo.atualizar({ ...quadroInimigo(estado), miras: numero, cursor, ativo: minhaVez, plana: plana || destaque !== 'inimigo', atrasos });
+    meu.atualizar({ ...meuQuadro(estado), plana: plana || destaque !== 'meu', atrasos });
 
     vez.textContent = minhaVez ? 'Sua vez' : `Vez de ${rival()}`;
     document.title = minhaVez ? 'Sua vez · Batalha Naval' : 'Batalha Naval';
     const ultimo = estado.lances.at(-1);
-    recado.textContent = ultimo
+    recado.textContent = noAr
+      ? ultimo?.autor === 'eu' ? 'Tiros no ar…' : `${rival()} atirou…`
+      : ultimo
       ? descreverLance(ultimo, rival())
       : minhaVez
         ? `Você começa. No primeiro turno, só ${LIMITE_TURNO_1} navios atiram.`
         : `${rival()} começa, com ${LIMITE_TURNO_1} navios.`;
 
-    for (; lancesVistos < estado.lances.length; lancesVistos++) {
+    for (; !noAr && lancesVistos < estado.lances.length; lancesVistos++) {
       const lance = estado.lances[lancesVistos]!;
       registro.prepend(el('li', { 'data-autor': lance.autor }, el('b', {}, String(lance.turno)), ` ${descreverLance(lance, rival())}`));
     }
 
     const inimigosVivos = vivosDe(estado, 'rival');
-    placar.replaceChildren(
+    if (!noAr) placar.replaceChildren(
       ...NAVIOS.map((id) =>
         el(
           'li',
           { 'data-vivo': String(inimigosVivos.includes(id)) },
-          el('img', { src: imagemDaPeca(id, !inimigosVivos.includes(id)), alt: `${NOMES[id]}${inimigosVivos.includes(id) ? '' : ', afundado'}` }),
+          el('img', { style: `width:${TAMANHOS[id][1] * 13}px`, src: imagemDaPeca(id, !inimigosVivos.includes(id)), alt: `${NOMES[id]}${inimigosVivos.includes(id) ? '' : ', afundado'}` }),
         ),
       ),
     );
@@ -232,6 +277,7 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     raiz,
     atualizar,
     pulsar,
+    ocupada: () => Math.max(0, noArAte + (noArAte ? 900 : 0) - Date.now()),
     tecla: (evento) => {
       const id = NAVIOS[Number(evento.key) - 1];
       if (evento.key === 'Enter' && evento.ctrlKey && partida.miras.size) {

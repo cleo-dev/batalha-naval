@@ -35,7 +35,7 @@ export function telaFim({ partida, rival, sair }: Contexto): Vista {
 
   const raiz = el(
     'div',
-    { class: 'mesa fim plana', 'data-resultado': !fim?.vencedor ? 'nenhum' : venci ? 'vitoria' : 'derrota' },
+    { class: 'mesa fim', 'data-resultado': !fim?.vencedor ? 'nenhum' : venci ? 'vitoria' : 'derrota' },
     el(
       'aside',
       { class: 'painel' },
@@ -62,8 +62,8 @@ export function telaFim({ partida, rival, sair }: Contexto): Vista {
       const { estado } = partida;
       if (estado.fase !== 'fim') return;
       document.title = 'Fim de jogo · Batalha Naval';
-      inimigo.atualizar(quadroInimigo(estado));
-      meu.atualizar(meuQuadro(estado));
+      inimigo.atualizar({ ...quadroInimigo(estado), plana: true });
+      meu.atualizar({ ...meuQuadro(estado), plana: true });
       const { conferencia: c } = estado;
       conferencia.dataset.certa = String(c ? !c.length : '');
       conferencia.textContent = !c

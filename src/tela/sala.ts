@@ -6,7 +6,7 @@ import { telaBatalha } from './batalha';
 import { el } from './dom';
 import { telaFim } from './fim';
 import { telaPosicionamento } from './posicionamento';
-import type { Contexto, Vista } from './vista';
+import { telaPequena, type Contexto, type Vista } from './vista';
 
 const TEXTOS: Record<Estado, [titulo: string, detalhe: string]> = {
   registrando: ['Abrindo a sala…', 'Isso leva alguns segundos.'],
@@ -50,6 +50,7 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
   let chaveDaVista = '';
   let pulso: ReturnType<typeof setInterval> | undefined;
   let soltarTrava: (() => void) | undefined;
+  let adiado: ReturnType<typeof setTimeout> | undefined;
   let fechada = false;
 
   const espera = telaEspera(sala, () => conexao?.tentarAgora(), sair);
@@ -81,6 +82,16 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
     }
     const { fase, numero } = partida!.estado;
     const nome = fase === 'sorteando' ? 'posicionando' : fase;
+    if (nome === 'fim' && chaveDaVista === `batalha${numero}`) {
+      // O último tiro termina de cair antes do resultado.
+      vista!.atualizar();
+      const falta = vista!.ocupada?.() ?? 0;
+      if (falta > 0) {
+        clearTimeout(adiado);
+        adiado = setTimeout(desenhar, falta);
+        return;
+      }
+    }
     if (chaveDaVista !== `${nome}${numero}`) {
       chaveDaVista = `${nome}${numero}`;
       const criar = { posicionando: telaPosicionamento, batalha: telaBatalha, fim: telaFim }[nome];
@@ -135,6 +146,7 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
       vista?.pulsar();
     }, 250);
     addEventListener('keydown', aoTeclar);
+    telaPequena.addEventListener('change', desenhar); // a vista padrão muda com a largura
     conexao.iniciar();
     desenhar();
   }
@@ -160,7 +172,9 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
   return () => {
     fechada = true;
     clearInterval(pulso);
+    clearTimeout(adiado);
     removeEventListener('keydown', aoTeclar);
+    telaPequena.removeEventListener('change', desenhar);
     conexao?.encerrar();
     soltarTrava?.();
     app.className = '';

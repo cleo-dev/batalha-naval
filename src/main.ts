@@ -14,7 +14,6 @@ import {
   type Papel,
 } from './rede/sala';
 import { el } from './tela/dom';
-import { pintarFundo } from './tela/fundo';
 import { abrirSala } from './tela/sala';
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -101,4 +100,3 @@ function mostrar(): void {
 limparSalasVencidas();
 window.addEventListener('hashchange', mostrar);
 mostrar();
-requestAnimationFrame(() => pintarFundo(document.querySelector<HTMLCanvasElement>('#fundo')!));

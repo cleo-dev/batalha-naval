@@ -29,7 +29,7 @@ body {
   font: 16px/1.6 var(--texto);
 }
 
-#fundo,
+.fundo,
 .reticula {
   position: fixed;
   inset: 0;
@@ -38,8 +38,8 @@ body {
   pointer-events: none;
 }
 
-#fundo {
-  object-fit: cover;
+.fundo {
+  background: url(/arte/baia.webp) 50% 12% / cover;
 }
 
 /* A retícula cobre só o cenário; os painéis ficam acima dela, nítidos. */
@@ -229,6 +229,8 @@ main.jogando {
 }
 
 .mesa {
+  position: relative;
+  overflow: hidden;
   display: grid;
   gap: 16px;
   height: 100%;
@@ -236,6 +238,8 @@ main.jogando {
 }
 
 .mesa .painel {
+  position: relative;
+  z-index: 2;
   align-self: center;
 }
 
@@ -269,30 +273,72 @@ main.jogando {
 }
 
 .moldura {
-  --lado: min(66cqw, 116cqh);
-  display: grid;
-  place-items: center;
+  --lado: min(68cqw, 122cqh);
+  --casa: calc(var(--lado) / 14);
+  position: relative;
   width: 100%;
   height: 100%;
 }
 
 .plana .moldura {
-  --lado: min(92cqw, 86cqh);
+  --lado: min(100cqw - 52px, 100cqh - 90px);
+  height: calc(100% - 38px);
+  margin-top: 38px;
+}
+
+/* Cenário de 60 x 40 casas, centrado na grade: ela fica boiando na baía. */
+.baia {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--casa) * 60);
+  aspect-ratio: 3 / 2;
+  translate: -50% -50%;
+  background: url(/arte/baia.webp) center / 100% 100%;
+  pointer-events: none;
+}
+
+/* A mesma retícula do fundo da página, por cima da baía do tabuleiro. */
+.baia::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgb(22 19 15 / 0.32) 26%, transparent 30%) 0 0 / 5px 5px;
+}
+
+.plana .baia {
+  display: none;
 }
 
 .plano {
-  position: relative;
-  flex: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
   width: var(--lado);
   height: var(--lado);
-  background: var(--agua-pintada) center / cover;
+  background:
+    repeating-linear-gradient(90deg, rgb(230 220 200 / 0.3) 0 1px, transparent 1px calc(100% / 14)),
+    repeating-linear-gradient(rgb(230 220 200 / 0.3) 0 1px, transparent 1px calc(100% / 14)),
+    rgb(18 27 29 / 0.42);
   outline: 2px solid var(--neve-suja);
-  box-shadow: 0 0 0 10px rgb(22 19 15 / 0.55);
   transform: rotateX(60deg) rotateZ(45deg);
 }
 
 .plana .plano {
-  transform: translate(8px, 10px);
+  background:
+    repeating-linear-gradient(90deg, rgb(230 220 200 / 0.3) 0 1px, transparent 1px calc(100% / 14)),
+    repeating-linear-gradient(rgb(230 220 200 / 0.3) 0 1px, transparent 1px calc(100% / 14)),
+    linear-gradient(rgb(18 27 29 / 0.4) 0 0),
+    url(/arte/agua.webp) center / cover;
+  box-shadow: 0 0 0 26px rgb(22 19 15 / 0.8);
+  transform: none;
+}
+
+.regiao .plano.toques {
+  background: none;
+  box-shadow: none;
+  outline: 0;
 }
 
 .ativo .plano {
@@ -326,7 +372,7 @@ main.jogando {
   height: 20px;
 }
 
-.mesa:not(.plana) :is(.letras, .numeros) span {
+.regiao:not(.plana) :is(.letras, .numeros) span {
   transform: rotateZ(-45deg);
 }
 
@@ -346,7 +392,8 @@ main.jogando {
   position: relative;
   min-height: 0;
   padding: 0;
-  border: 0.5px solid rgb(230 220 200 / 0.28);
+  background: none;
+  border: 0;
   cursor: default;
   touch-action: manipulation;
 }
@@ -360,11 +407,11 @@ main.jogando {
 }
 
 .casa:hover:enabled {
-  background: transparent;
-  border-color: rgb(230 220 200 / 0.28);
+  background: none;
 }
 
-.ativo .casa:hover {
+.ativo .casa.area,
+.ativo .casa:hover:enabled {
   background: rgb(232 119 46 / 0.4);
 }
 
@@ -401,7 +448,7 @@ main.jogando {
   filter: drop-shadow(0 0 1.5px var(--carvao));
 }
 
-.mesa:not(.plana) .casa[data-marca='acerto']::after {
+.regiao:not(.plana) .casa[data-marca='acerto']::after {
   rotate: 45deg; /* desfaz o giro do plano, para o X continuar um X */
 }
 
@@ -427,7 +474,7 @@ main.jogando {
   font: 600 calc(var(--lado) / 24) / 1 var(--rotulo);
 }
 
-.mesa:not(.plana) .casa[data-mira]::after {
+.regiao:not(.plana) .casa[data-mira]::after {
   rotate: -45deg;
 }
 
@@ -450,24 +497,25 @@ main.jogando {
 
 .peca {
   position: absolute;
-  background-size: 100% 100%;
-  transform-origin: 0 0;
-}
-
-.peca[data-o='v'] {
-  transform: rotate(90deg) translateY(-100%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
 }
 
 .peca[data-estado='valida'] {
-  z-index: 1;
-  background-color: rgb(63 175 166 / 0.45);
-  outline: 2px solid var(--petroleo);
+  filter: brightness(1.2) drop-shadow(0 0 3px var(--petroleo)) drop-shadow(0 0 5px var(--petroleo));
 }
 
 .peca[data-estado='invalida'] {
-  z-index: 1;
-  background-color: rgb(232 119 46 / 0.45);
-  outline: 2px dashed var(--laranja);
+  filter: brightness(0.75) drop-shadow(0 0 3px var(--laranja)) drop-shadow(0 0 5px var(--laranja));
+}
+
+.disparos {
+  position: fixed;
+  z-index: 1; /* sobre a baía, sob os painéis */
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .tempo {
@@ -538,7 +586,8 @@ main.jogando {
 
 .placar img {
   display: block;
-  height: 14px;
+  height: 18px;
+  object-fit: cover;
 }
 
 .placar li[data-vivo='false'] {
@@ -546,13 +595,55 @@ main.jogando {
   background: linear-gradient(var(--laranja), var(--laranja)) center / 100% 2px no-repeat;
 }
 
+.batalha > :is(.topo, .lateral, .barra) {
+  position: relative;
+  z-index: 2;
+}
+
 .batalha .regiao {
   grid-area: pequena;
+  z-index: 2;
+  padding: 8px 12px;
+  background: var(--lama-escura);
+}
+
+.batalha .regiao .moldura {
+  --lado: min(86cqw, 100cqh - 66px);
+  height: calc(100% - 38px);
+  margin-top: 38px;
+}
+
+.batalha .regiao h2,
+.batalha .regiao .leitura {
+  top: 8px;
+  left: 12px;
+}
+
+.batalha .regiao .leitura {
+  left: auto;
+  right: 12px;
 }
 
 .batalha[data-destaque='inimigo'] .regiao:nth-of-type(1),
 .batalha[data-destaque='meu'] .regiao:nth-of-type(2) {
   grid-area: grande;
+  z-index: 0;
+  padding: 0;
+  background: none;
+}
+
+.batalha[data-destaque='inimigo'] .regiao:nth-of-type(1) .moldura,
+.batalha[data-destaque='meu'] .regiao:nth-of-type(2) .moldura {
+  --lado: min(68cqw, 122cqh);
+  height: 100%;
+  margin: 0;
+}
+
+.batalha[data-destaque='inimigo'] .regiao.plana:nth-of-type(1) .moldura,
+.batalha[data-destaque='meu'] .regiao.plana:nth-of-type(2) .moldura {
+  --lado: min(100cqw - 52px, 100cqh - 90px);
+  height: calc(100% - 38px);
+  margin-top: 38px;
 }
 
 .batalha::after {
@@ -628,7 +719,7 @@ main.jogando {
 
 .navio {
   display: grid;
-  grid-template: 'nome alvo' auto 'imagem imagem' 26px 'casco casco' auto / 1fr auto;
+  grid-template: 'nome alvo' auto 'imagem imagem' 34px 'casco casco' auto / 1fr auto;
   align-items: center;
   gap: 4px 8px;
   height: 100%;
@@ -643,8 +734,18 @@ main.jogando {
   border-color: var(--laranja);
 }
 
-.navio:disabled[data-vivo='true'] {
-  opacity: 0.8;
+.barra button:disabled {
+  opacity: 1;
+  color: #8f877a;
+}
+
+.barra .atirar:disabled {
+  background: var(--lama-escura);
+  border-color: var(--lama);
+}
+
+.navio[data-vivo='false'] img {
+  opacity: 0.5;
 }
 
 .navio .nome {
@@ -659,9 +760,8 @@ main.jogando {
 
 .navio img {
   grid-area: imagem;
-  height: 22px;
-  max-width: 100%;
-  object-fit: contain;
+  height: 34px;
+  object-fit: cover;
 }
 
 .navio .casco {
@@ -749,8 +849,8 @@ main.jogando {
   }
 
   .regiao {
-    height: calc(100vw + 12px);
-    max-height: 72vh;
+    height: calc(100vw + 18px);
+    max-height: 80vh;
   }
 
   .posicionar,
@@ -803,7 +903,7 @@ main.jogando {
   }
 
   .navio {
-    grid-template: 'nome' auto 'imagem' 22px 'casco' auto 'alvo' auto / minmax(0, 1fr);
+    grid-template: 'nome' auto 'imagem' 30px 'casco' auto 'alvo' auto / minmax(0, 1fr);
     padding: 6px 8px;
   }
 

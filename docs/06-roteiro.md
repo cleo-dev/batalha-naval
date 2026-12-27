@@ -33,7 +33,8 @@ Pode andar junto com a etapa 2.
 
 - [ ] Produzir um navio, um retrato e a textura de água.
 - [x] Montar o tabuleiro isométrico e a vista plana, ainda com peças provisórias.
-- [ ] Trocar as peças provisórias pelas definitivas.
+- [x] Navios, destroços e porto modelados em 3D e pintados pelo próprio projeto (`npm run arte`).
+- [x] Tiros com trajetória pontilhada e impacto.
 
 **Pronto quando:** você aprovar o visual e as casas continuarem legíveis no celular.
 

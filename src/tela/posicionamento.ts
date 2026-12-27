@@ -2,7 +2,7 @@ import { NOMES, TEMPO_POSICIONAR, TOTAL_CASAS, type PecaId } from '../regras/con
 import { casasDa, encaixar, indice, podeFicar, type Casa, type Peca } from '../regras/pecas';
 import { el } from './dom';
 import { Tabuleiro } from './tabuleiro';
-import { relogio, type Contexto, type Vista } from './vista';
+import { alternarVista, relogio, vistaPlana, type Contexto, type Vista } from './vista';
 
 const SEM_MARCAS = Array<null>(TOTAL_CASAS).fill(null);
 
@@ -17,10 +17,11 @@ export function telaPosicionamento({ partida, rival, conectado }: Contexto): Vis
   const dica = el('p', { role: 'status' });
   const girar = el('button', { type: 'button', click: () => rodar() }, 'Girar (R)');
   const sortear = el('button', { type: 'button', click: () => soltar(() => partida.embaralhar()) }, 'Sortear de novo');
+  const vista = el('button', { type: 'button', click: () => (alternarVista(), atualizar()) });
   const pronto = el('button', { type: 'button', class: 'principal', click: () => soltar(() => partida.ficarPronto()) }, 'Estou pronto');
   const raiz = el(
     'div',
-    { class: 'mesa posicionar plana' },
+    { class: 'mesa posicionar' },
     tabuleiro.raiz,
     el(
       'aside',
@@ -28,7 +29,7 @@ export function telaPosicionamento({ partida, rival, conectado }: Contexto): Vis
       el('h1', {}, 'Posicione a frota'),
       tempo,
       dica,
-      el('div', { class: 'linha' }, girar, sortear, pronto),
+      el('div', { class: 'linha' }, girar, sortear, vista, pronto),
     ),
   );
 
@@ -115,6 +116,7 @@ export function telaPosicionamento({ partida, rival, conectado }: Contexto): Vis
     tabuleiro.atualizar({
       marcas: SEM_MARCAS,
       ativo: !partida.pronto,
+      plana: vistaPlana(),
       pecas: partida.frota.map((peca) =>
         solta?.id === peca.id
           ? { peca: solta, estado: podeFicar(solta, partida.frota) ? 'valida' : 'invalida' }
@@ -129,6 +131,7 @@ export function telaPosicionamento({ partida, rival, conectado }: Contexto): Vis
       : solta
         ? `${nome(solta.id)} na mão. Clique em uma casa para posicionar.`
         : `Arraste as peças ou clique para pegar e soltar. Elas podem encostar umas nas outras.${partida.estado.lacres.rival ? ` ${rival()} já terminou.` : ''}`;
+    vista.textContent = vistaPlana() ? 'Vista isométrica' : 'Vista plana';
     girar.disabled = !mao;
     sortear.disabled = pronto.disabled = partida.pronto;
     pulsar();

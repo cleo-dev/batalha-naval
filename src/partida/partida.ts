@@ -15,7 +15,7 @@ import type { Ordem } from '../regras/salva';
 import { aplicar, casaLivre, novaPartida, ordensPermitidas, reagir, vivosDe, type Autor, type Estado, type Segredos } from './estado';
 
 /** Tempo dado antes do relógio para ver o resultado do turno anterior. */
-export const FOLGA = 3_000;
+export const FOLGA = 5_000;
 
 export type Salvo = {
   v: 2;

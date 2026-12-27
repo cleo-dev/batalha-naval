@@ -1,10 +1,13 @@
-import { LADO, TAMANHOS, TOTAL_CASAS } from '../regras/constantes';
-import { casaDe, dentro, indice, nomeDaCasa, type Casa, type Peca } from '../regras/pecas';
+import { LADO, TOTAL_CASAS } from '../regras/constantes';
+import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa, type Peca } from '../regras/pecas';
 import { el } from './dom';
-import { imagemDaAgua, imagemDaPeca } from './navios';
+import { retrato } from './navios';
+import { centroDaPeca, emOrdemDeFundo, type Ponto } from './projecao';
 
 export type MarcaVisual = 'agua' | 'acerto' | 'afundado' | 'boia';
 export type PecaVisual = { peca: Peca; estado: 'inteira' | 'afundada' | 'valida' | 'invalida' };
+/** Quanto falta, em ms, para o tiro cair em cada casa. */
+export type Atrasos = ReadonlyMap<number, number>;
 export type Quadro = {
   marcas: readonly (MarcaVisual | null)[];
   pecas: readonly PecaVisual[];
@@ -12,6 +15,10 @@ export type Quadro = {
   miras?: ReadonlyMap<number, string>;
   cursor?: number | null;
   ativo?: boolean;
+  plana?: boolean;
+  atrasos?: Atrasos;
+  /** Casas da área do tiro em preparo. */
+  area?: ReadonlySet<number>;
 };
 
 const DITOS: Record<MarcaVisual, string> = { agua: 'água', acerto: 'acerto', afundado: 'navio afundado', boia: 'boia' };
@@ -31,7 +38,8 @@ export class Tabuleiro {
   private readonly casas: HTMLButtonElement[];
   private readonly camada = el('div', { class: 'pecas', 'aria-hidden': 'true' });
   private readonly leitura = el('p', { class: 'leitura', 'aria-hidden': 'true' });
-  private readonly desenhadas = new Map<string, HTMLElement>();
+  private readonly desenhadas = new Map<string, HTMLImageElement>();
+  private readonly trocas = new Map<string, ReturnType<typeof setTimeout>>();
   private marcas: readonly (MarcaVisual | null)[] = [];
   private foco = 0;
 
@@ -88,15 +96,12 @@ export class Tabuleiro {
       { class: 'plano' },
       el('div', { class: 'letras', 'aria-hidden': 'true' }, ...Array.from({ length: LADO }, (_, n) => el('span', {}, String.fromCharCode(65 + n)))),
       el('div', { class: 'numeros', 'aria-hidden': 'true' }, ...Array.from({ length: LADO }, (_, n) => el('span', {}, String(n + 1)))),
-      this.camada,
-      grade,
     );
-    plano.style.setProperty('--agua-pintada', `url(${imagemDaAgua()})`);
     this.raiz = el(
       'section',
       { class: 'regiao', 'aria-label': rotulo },
       el('h2', {}, rotulo),
-      el('div', { class: 'moldura' }, plano),
+      el('div', { class: 'moldura' }, el('div', { class: 'baia', 'aria-hidden': 'true' }), plano, this.camada, el('div', { class: 'plano toques' }, grade)),
       this.leitura,
     );
   }
@@ -108,18 +113,18 @@ export class Tabuleiro {
     if (mover) this.casas[i]!.focus();
   }
 
-  atualizar({ marcas, pecas, miras, cursor = null, ativo = false }: Quadro): void {
+  atualizar({ marcas, pecas, miras, cursor = null, ativo = false, plana = false, atrasos, area }: Quadro): void {
     this.raiz.classList.toggle('ativo', ativo);
+    this.raiz.classList.toggle('plana', plana);
     const primeira = !this.marcas.length;
-    let atraso = 0;
     for (const [i, casa] of this.casas.entries()) {
       const marca = marcas[i] ?? null;
       const mira = miras?.get(i);
       if (marca) {
-        // Só o que acabou de chegar é animado, em sequência.
+        // Só o que acabou de chegar é animado, quando o tiro cai.
         if (!primeira && !this.marcas[i]) {
           casa.classList.add('nova');
-          casa.style.setProperty('--atraso', `${atraso++ * 160}ms`);
+          casa.style.setProperty('--atraso', `${atrasos?.get(i) ?? 0}ms`);
         }
         casa.dataset.marca = marca;
       } else {
@@ -129,33 +134,50 @@ export class Tabuleiro {
       if (mira) casa.dataset.mira = mira;
       else delete casa.dataset.mira;
       casa.classList.toggle('cursor', cursor === i);
+      casa.classList.toggle('area', !!area?.has(i));
       const dito = [nomeDaCasa(casaDe(i)), marca && DITOS[marca], mira && `na mira do navio ${mira}`].filter(Boolean).join(', ');
       if (casa.getAttribute('aria-label') !== dito) casa.setAttribute('aria-label', dito);
     }
     this.marcas = [...marcas];
-    this.desenharPecas(pecas);
+    this.desenharPecas(pecas, plana, atrasos);
   }
 
-  private desenharPecas(pecas: readonly PecaVisual[]): void {
+  private desenharPecas(pecas: readonly PecaVisual[], plana: boolean, atrasos?: Atrasos): void {
     const atuais = new Set<string>();
-    for (const { peca, estado } of pecas) {
+    for (const [ordem, { peca, estado }] of emOrdemDeFundo(pecas).entries()) {
       atuais.add(peca.id);
       let desenho = this.desenhadas.get(peca.id);
+      const nova = !desenho;
       if (!desenho) {
-        desenho = el('div', { class: 'peca' });
+        desenho = el('img', { class: 'peca', alt: '', draggable: 'false' });
         this.desenhadas.set(peca.id, desenho);
         this.camada.append(desenho);
       }
-      const [largura, comprimento] = TAMANHOS[peca.id];
-      const parte = (n: number) => `${(n / LADO) * 100}%`;
-      desenho.dataset.estado = estado;
-      desenho.dataset.o = peca.o;
-      Object.assign(desenho.style, {
-        left: parte(peca.c),
-        top: parte(peca.l),
-        width: parte(comprimento),
-        height: parte(largura),
-        backgroundImage: `url(${imagemDaPeca(peca.id, estado === 'afundada')})`,
+      const afundada = estado === 'afundada';
+      const espera = Math.max(0, ...casasDa(peca).map((i) => atrasos?.get(i) ?? 0));
+      const { url, lado } = retrato(peca, afundada, plana);
+      const { x, y } = centroDaPeca(peca, plana);
+      const alvo = desenho;
+      const mostrar = () => {
+        if (alvo.getAttribute('src') !== url) alvo.src = url;
+        alvo.dataset.estado = estado;
+        alvo.style.visibility = '';
+      };
+      if (alvo.dataset.chave !== url) {
+        alvo.dataset.chave = url;
+        clearTimeout(this.trocas.get(peca.id));
+        // O naufrágio só aparece quando o tiro que o causou cai.
+        if (espera) {
+          if (nova) alvo.style.visibility = 'hidden';
+          this.trocas.set(peca.id, setTimeout(mostrar, espera));
+        } else mostrar();
+      } else if (!espera) alvo.dataset.estado = estado;
+      Object.assign(alvo.style, {
+        zIndex: String(ordem),
+        width: `calc(var(--casa) * ${lado})`,
+        left: `calc(50% + var(--casa) * ${x})`,
+        top: `calc(50% + var(--casa) * ${y})`,
+        rotate: plana && peca.o === 'v' ? '90deg' : '',
       });
     }
     for (const [id, desenho] of this.desenhadas) {
@@ -163,5 +185,11 @@ export class Tabuleiro {
       desenho.remove();
       this.desenhadas.delete(id);
     }
+  }
+
+  /** Centro de uma casa, em pixels da janela. */
+  pontoDaCasa(i: number): Ponto {
+    const q = this.casas[i]!.getBoundingClientRect();
+    return { x: q.left + q.width / 2, y: q.top + q.height / 2 };
   }
 }

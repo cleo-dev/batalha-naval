@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Salvo } from '../../src/partida/partida';
+import { FOLGA, type Salvo } from '../../src/partida/partida';
 import { lerMensagem } from '../../src/rede/protocolo';
-import { NAVIOS, TOTAL_CASAS } from '../../src/regras/constantes';
+import { NAVIOS, TEMPO_TURNO, TOTAL_CASAS } from '../../src/regras/constantes';
 import { casaDe, casasDa, ehNavio } from '../../src/regras/pecas';
 import { mesa } from '../mesa';
 
@@ -60,7 +60,7 @@ describe('partida entre dois lados', () => {
     const lado = m.daVez;
     m.lados[lado]!.mirar('corveta', casaDe(0));
     m.lados[lado]!.mirar('fragata', casaDe(1));
-    m.agora += 62_000;
+    m.agora += TEMPO_TURNO + FOLGA - 1_000;
     m.lados[lado]!.tique();
     expect(m.lados[lado]!.minhaVez).toBe(true);
     m.agora += 1_000;
@@ -69,7 +69,7 @@ describe('partida entre dois lados', () => {
     expect(m.lados[lado]!.estado.lances[0]).toMatchObject({ porTempo: true, ordens: [{}, {}] });
     expect(m.daVez).toBe(1 - lado);
 
-    m.agora += 63_000;
+    m.agora += TEMPO_TURNO + FOLGA;
     m.lados[1 - lado]!.tique();
     m.entregar();
     expect(m.lados[lado]!.estado.lances[1]).toMatchObject({ porTempo: true, ordens: [] });
@@ -86,7 +86,7 @@ describe('partida entre dois lados', () => {
     m.abrir(lado);
     m.agora += 3_000;
     m.ligar();
-    expect(m.lados[lado]!.restante).toBe(20_000);
+    expect(m.lados[lado]!.restante).toBe(TEMPO_TURNO + FOLGA - 43_000);
     expect(m.lados[lado]!.miras.get('corveta')).toEqual(casaDe(9));
 
     m.cair();
@@ -94,7 +94,7 @@ describe('partida entre dois lados', () => {
     m.lados[lado]!.tique();
     expect(m.lados[lado]!.minhaVez).toBe(true);
     m.ligar();
-    expect(m.lados[lado]!.restante).toBe(20_000);
+    expect(m.lados[lado]!.restante).toBe(TEMPO_TURNO + FOLGA - 43_000);
   });
 
   it('T-35: desistir encerra; três turnos vazios liberam o rival, sem forçar', () => {
@@ -111,7 +111,7 @@ describe('partida entre dois lados', () => {
     const ativo = m.lados[1 - parado]!;
     for (let n = 0; n < 3; n++) {
       expect(ativo.podeEncerrar).toBeNull();
-      m.agora += 63_000;
+      m.agora += TEMPO_TURNO + FOLGA;
       m.lados[parado]!.tique();
       m.entregar();
       if (n < 2) {

@@ -6,6 +6,8 @@ export type Vista = {
   atualizar(): void;
   /** Algumas vezes por segundo, para o relógio. */
   pulsar(): void;
+  /** Milissegundos que ainda precisa ficar na tela, para terminar uma animação. */
+  ocupada?(): number;
   tecla?(evento: KeyboardEvent): void;
 };
 

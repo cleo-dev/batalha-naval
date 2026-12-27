@@ -122,3 +122,15 @@ test('arrasta uma peça, desfaz uma mira e desiste com confirmação', async ({ 
   await expect(ana.getByRole('heading', { name: 'Derrota' })).toBeVisible();
   await expect(bia.getByText('Ana desistiu.')).toBeVisible();
 });
+
+test('T-55: com animação, o resultado só aparece quando o tiro cai', async ({ browser }) => {
+  const [ana, bia] = await comecar(browser, { reducedMotion: 'no-preference' });
+  await casa(ana, 'Tabuleiro inimigo', 'D7').click();
+  await atirar(ana);
+  await expect(ana.locator('canvas.disparos')).toBeVisible();
+  await expect(ana.getByRole('status')).toHaveText('Tiros no ar…');
+  for (const p of [ana, bia]) {
+    await expect(p.getByRole('status')).toHaveText(/D7 (água|acerto)\./);
+    await expect(p.locator('canvas.disparos')).toHaveCount(0);
+  }
+});

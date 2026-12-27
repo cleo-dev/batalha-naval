@@ -24,6 +24,7 @@ Não há servidor de jogo, banco de dados nem cadastro.
 |---|---|---|
 | Linguagem | TypeScript | Mesmas regras e tipos em todo o projeto |
 | Construção | Vite | Gera site estático, pronto para o Pages |
+| Arte | Modelos em `arte/`, renderizados com three.js e filtrados como pintura a óleo | Navios, porto e grade na mesma projeção; three.js não vai para o site |
 | Tabuleiro | Grade em HTML, inclinada por CSS na vista isométrica | Mira, teclado e leitor de tela funcionam igual nas duas vistas |
 | Painéis e textos | HTML e CSS, sem framework | Poucas telas; texto nítido e acessível |
 | Conexão | PeerJS sobre WebRTC | Resolve o encontro entre navegadores |
@@ -58,7 +59,9 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PeerJS 1.5
 │  │  └─ lacre.ts           SHA-256, sal e números secretos
 │  ├─ tela/
 │  │  ├─ tabuleiro.ts       grade isométrica e plana
-│  │  ├─ navios.ts          peças pintadas por código
+│  │  ├─ navios.ts          qual imagem usar para cada peça
+│  │  ├─ projecao.ts        do tabuleiro para a tela
+│  │  ├─ disparos.ts        trajetória pontilhada e impactos
 │  │  └─ sala, posicionamento, batalha, fim
 │  └─ main.ts
 ├─ testes/

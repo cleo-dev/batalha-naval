@@ -31,7 +31,7 @@ Precisa do Node 24.
 - `npm run dev` abre o jogo no computador.
 - `npm run tipos`, `npm run teste` e `npm run build` verificam tipos, regras e construção.
 - `npm run arte` refaz as imagens dos navios e do porto a partir dos modelos em `arte/`.
-- `npm run teste:navegador` joga com dois navegadores reais. No Windows usa o Edge já instalado.
+- `npm run teste:navegador` joga com dois navegadores reais. No Windows usa o Edge já instalado. Com `SEM_GPU=1`, imita um computador sem placa de vídeo.
 
 Cada envio para `main` roda tudo isso e, se passar, publica o site.
 

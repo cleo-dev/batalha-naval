@@ -128,6 +128,9 @@ function montar(gl: WebGL2RenderingContext, imagens: HTMLImageElement[]) {
 export async function ligarMar(fundo: HTMLElement): Promise<void> {
   // Nada é baixado nem calculado enquanto as animações estão desligadas.
   while (!animado()) await new Promise((ligar) => setTimeout(ligar, 500));
+  const { dataset } = document.documentElement;
+  // Sem folga para o mar, também não há para o balanço dos navios, que redesenha a tela sem parar.
+  dataset.lento = 'sim';
   const tela = document.createElement('canvas');
   // Sem placa de vídeo, a conta cairia no processador: melhor a imagem fixa.
   const gl = tela.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
@@ -140,10 +143,11 @@ export async function ligarMar(fundo: HTMLElement): Promise<void> {
   }
   if (!pintar) return;
   fundo.append(tela);
-  const { dataset } = document.documentElement;
+  delete dataset.lento;
   let ativo = true;
   const desistir = () => {
     ativo = false;
+    dataset.lento = 'sim';
     delete dataset.mar;
     tela.remove();
   };

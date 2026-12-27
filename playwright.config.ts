@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: 'testes/navegador',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  timeout: 45_000,
+  timeout: process.env.CI ? 90_000 : 45_000, // o GitHub desenha no processador
   expect: { timeout: 15_000 },
   use: {
     baseURL: `http://127.0.0.1:${PORTA}/batalha-naval/`,
@@ -15,6 +15,8 @@ export default defineConfig({
     // Nesta máquina usa o Edge do Windows; no GitHub Actions, o Chromium do Playwright.
     channel: process.env.CI ? undefined : 'msedge',
     trace: 'retain-on-failure',
+    // SEM_GPU=1 imita um computador sem placa de vídeo, como o do GitHub.
+    launchOptions: process.env.SEM_GPU ? { args: ['--disable-gpu', '--disable-software-rasterizer'] } : {},
   },
   webServer: [
     { command: `npx peerjs --host 127.0.0.1 --port ${PORTA_PEER}`, port: PORTA_PEER },

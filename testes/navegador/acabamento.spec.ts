@@ -264,8 +264,10 @@ test('T-73: os navios boiam sem sair da casa, e desligar as animações para tud
   const antes = await topos();
   await ana.waitForTimeout(700);
   const depois = await topos();
+  const lento = await ana.evaluate(() => document.documentElement.dataset.lento === 'sim'); // sem placa de vídeo não há balanço
   const andou = antes.map((y, i) => Math.abs(y - depois[i]!));
-  expect(Math.max(...andou)).toBeGreaterThan(0.3);
+  if (lento) expect(Math.max(...andou)).toBe(0);
+  else expect(Math.max(...andou)).toBeGreaterThan(0.3);
   const lado = await ana.locator('.casa').first().evaluate((x) => (x as HTMLElement).offsetWidth);
   expect(Math.max(...andou)).toBeLessThan(lado * 0.2);
 

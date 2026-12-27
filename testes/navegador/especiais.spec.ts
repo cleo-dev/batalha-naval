@@ -18,7 +18,7 @@ function longe(acao: Acao, navios: string[]): string {
 }
 
 test('T-56: os 12 especiais em uma partida real, com a conferência certa no fim', async ({ browser }) => {
-  test.setTimeout(40_000);
+  test.setTimeout(100_000); // mais de 30 turnos: no GitHub, sem placa de vídeo, passa de 40 s
   const [ana, bia] = await comecar(browser);
   // Sem energia, o especial fica desligado.
   await ana.getByRole('button', { name: /^2 Cruzador/ }).click();

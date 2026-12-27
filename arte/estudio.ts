@@ -2,6 +2,7 @@ import * as T from 'three';
 import { MODELOS } from './modelos';
 import { pintar } from './oleo';
 import { porto } from './porto';
+import { capitao } from './capitaes';
 
 export const ESCALA = 96; // pixels por casa no arquivo final
 const FOLGA_ISO = 1.7;
@@ -186,4 +187,36 @@ function agua(): string {
   return exportar(pintar(fotografar(cena, camera(16, 'topo'), 900, 900), 5, { traco: 0.15, contorno: false }), 900, 900, 0.8);
 }
 
-Object.assign(window, { peca, baia, agua, pronto: true });
+/** Fogo e fumaça de um navio atingido. A casa atingida fica no pé da imagem. */
+function fogo(): string {
+  const [w, h] = [300, 420];
+  const tela = document.createElement('canvas');
+  [tela.width, tela.height] = [w, h];
+  const c = tela.getContext('2d')!;
+  let s = 71;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const bola = (x: number, y: number, raio: number, cor: string, alfa: number) => {
+    const g = c.createRadialGradient(x - raio * 0.25, y - raio * 0.3, raio * 0.1, x, y, raio);
+    g.addColorStop(0, cor);
+    g.addColorStop(0.65, cor);
+    g.addColorStop(1, 'transparent');
+    c.globalAlpha = alfa;
+    c.fillStyle = g;
+    c.fillRect(x - raio, y - raio, raio * 2, raio * 2);
+  };
+  // A fumaça sobe torta, abre e clareia.
+  for (let n = 0; n < 60; n++) {
+    const t = n / 60;
+    const x = w * 0.45 + Math.sin(t * 5) * 22 + t * 55 + (r() - 0.5) * 60 * (0.3 + t);
+    const cinza = 30 + t * 62 + r() * 26;
+    bola(x, h * 0.8 - t * h * 0.68, 22 + t * 34 + r() * 14, `rgb(${cinza + 6},${cinza},${cinza - 7})`, 0.85 * (1 - t) ** 0.8);
+  }
+  for (let n = 0; n < 34; n++) {
+    const t = r();
+    const cor = t < 0.35 ? '#ffd58a' : t < 0.7 ? '#ef7a2a' : '#a8390f';
+    bola(w * 0.45 + (r() - 0.5) * 74 * (1 - t * 0.6), h * 0.86 - t * 92, 25 - t * 13, cor, 0.95);
+  }
+  return exportar(pintar(c.getImageData(0, 0, w, h), 4, { traco: 0.2, contorno: false }), 150, 210, 0.85);
+}
+
+Object.assign(window, { fogo, peca, baia, agua, capitao, pronto: true });

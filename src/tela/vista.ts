@@ -14,6 +14,8 @@ export type Vista = {
 export type Contexto = {
   partida: Partida;
   rival(): string;
+  /** Capitão de cada lado. */
+  retrato(quem: 'eu' | 'rival'): number;
   conectado(): boolean;
   sair(): void;
 };

@@ -10,6 +10,8 @@ export type Sala = {
   /** Preenchido no anfitrião depois do primeiro convidado: a sala fica presa a ele. */
   idRival?: string;
   nomeRival?: string;
+  retrato?: number;
+  retratoRival?: number;
   criadaEm: number;
 };
 
@@ -19,6 +21,7 @@ const VALIDADE = 24 * 60 * 60 * 1000;
 const CHAVE = 'batalha-naval:sala:';
 const CHAVE_PARTIDA = 'batalha-naval:partida:';
 const CHAVE_NOME = 'batalha-naval:nome';
+const CHAVE_RETRATO = 'batalha-naval:retrato';
 
 export function gerarCodigo(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -103,5 +106,24 @@ export function guardarNome(nome: string): void {
     localStorage.setItem(CHAVE_NOME, nome);
   } catch {
     // O nome só não será lembrado.
+  }
+}
+
+/** O capitão da última vez, ou um sorteado na primeira. */
+export function lerRetrato(total: number): number {
+  try {
+    const lido = Number(localStorage.getItem(CHAVE_RETRATO) ?? NaN);
+    if (Number.isInteger(lido) && lido >= 0 && lido < total) return lido;
+  } catch {
+    // Vale o sorteio.
+  }
+  return Math.floor(Math.random() * total);
+}
+
+export function guardarRetrato(retrato: number): void {
+  try {
+    localStorage.setItem(CHAVE_RETRATO, String(retrato));
+  } catch {
+    // O retrato só não será lembrado.
   }
 }

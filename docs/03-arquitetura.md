@@ -39,9 +39,7 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PeerJS 1.5
 /
 ├─ docs/                    esta documentação
 ├─ public/
-│  ├─ arte/                 imagens WebP
-│  ├─ fontes/
-│  └─ som/
+│  └─ arte/                 imagens WebP geradas por npm run arte
 ├─ src/
 │  ├─ regras/               funções puras, sem tela nem rede
 │  │  ├─ constantes.ts      todos os números do 01-regras
@@ -63,6 +61,10 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PeerJS 1.5
 │  │  ├─ navios.ts          qual imagem usar para cada peça
 │  │  ├─ projecao.ts        do tabuleiro para a tela
 │  │  ├─ disparos.ts        trajetória pontilhada e impactos
+│  │  ├─ som.ts             sons sintetizados, mar de fundo e volume
+│  │  ├─ lupa.ts            ampliação ao segurar o dedo
+│  │  ├─ ajuda.ts           "Como jogar", com áreas tiradas das regras
+│  │  ├─ retratos.ts        capitães
 │  │  └─ sala, posicionamento, batalha, fim
 │  └─ main.ts
 ├─ testes/

@@ -32,7 +32,7 @@ Texto JSON, em canal confiável e ordenado:
 
 | Tipo | Quem envia | Conteúdo |
 |---|---|---|
-| `ola` | Ambos | Nome e identificador do jogador; retrato e versão das regras a partir da etapa 2 |
+| `ola` | Ambos | Nome, identificador e, se houver, retrato do jogador (0 a 7). Retrato inválido é ignorado |
 | `recusa` | Anfitrião | Motivo |
 | `lacre` | Ambos | Lacre da frota e lacre do sorteio |
 | `sorteio` | Ambos | Número secreto do sorteio |

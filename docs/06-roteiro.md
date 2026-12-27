@@ -31,7 +31,7 @@ Vem cedo porque é o maior risco do projeto.
 
 Pode andar junto com a etapa 2.
 
-- [ ] Produzir um navio, um retrato e a textura de água.
+- [x] Produzir um navio, um retrato e a textura de água.
 - [x] Montar o tabuleiro isométrico e a vista plana, ainda com peças provisórias.
 - [x] Navios, destroços e porto modelados em 3D e pintados pelo próprio projeto (`npm run arte`).
 - [x] Tiros com trajetória pontilhada e impacto.
@@ -49,9 +49,10 @@ Pode andar junto com a etapa 2.
 
 ## Etapa 5 · Acabamento
 
-- [ ] Arte completa, animações, sons e retratos.
-- [ ] Celular, teclado e leitor de tela.
-- [ ] Tela "Como jogar".
+- [x] Arte completa, animações, sons e retratos.
+- [x] Celular (lupa), teclado e verificação automática de acessibilidade.
+- [x] Tela "Como jogar".
+- [ ] Testar em celulares de verdade e com um leitor de tela.
 
 **Pronto quando:** os critérios de lançamento do [05-testes.md](05-testes.md#6-pronto-para-lançar-quando) forem cumpridos.
 

@@ -21,7 +21,7 @@ export type Rota = 'local' | 'direta' | 'intermediada' | 'desconhecida';
 
 export type Ouvintes = {
   aoMudar(estado: Estado, motivo?: MotivoRecusa): void;
-  aoConhecerRival(nome: string): void;
+  aoConhecerRival(nome: string, retrato: number): void;
   aoReceber(envelope: Envelope): void;
   aoMedir(latencia: number, rota: Rota): void;
   /** Uma vez por segundo, mesmo com a aba em segundo plano. */
@@ -238,11 +238,11 @@ export class Conexao {
   }
 
   private apresentar(canal: DataConnection): void {
-    const { nome, idJogador } = this.sala;
+    const { nome, idJogador, retrato } = this.sala;
     this.apresentado = false;
     this.ultimoRecebido = Date.now();
     this.ultimoSinal = 0;
-    this.escrever(canal, { tipo: 'ola', dados: { nome, idJogador } });
+    this.escrever(canal, { tipo: 'ola', dados: { nome, idJogador, ...(retrato === undefined ? {} : { retrato }) } });
   }
 
   private receber(canal: DataConnection, bruto: unknown): void {
@@ -260,7 +260,7 @@ export class Conexao {
         this.tentativas = 0;
         this.apresentado = true;
         clearTimeout(this.nova);
-        this.ouvintes.aoConhecerRival(envelope.dados.nome);
+        this.ouvintes.aoConhecerRival(envelope.dados.nome, envelope.dados.retrato ?? 0);
         this.mudar('conectado');
         return;
       case 'recusa':

@@ -8,13 +8,14 @@ import { ordemBemFormada, type CasaAtingida, type Efeito, type Ordem, type Resul
 export const VERSAO_PROTOCOLO = 3;
 export const TAMANHO_MAXIMO = 64 * 1024;
 export const NOME_MAXIMO = 20;
+export const TOTAL_RETRATOS = 8;
 
 export type MotivoRecusa = 'sala-cheia' | 'versao';
 export type MotivoDesistencia = 'desistencia' | 'inatividade' | 'queda';
 
 /** Mensagens de conexão: podem se perder e não são guardadas. */
 export type MensagemControle =
-  | { tipo: 'ola'; dados: { nome: string; idJogador: string } }
+  | { tipo: 'ola'; dados: { nome: string; idJogador: string; retrato?: number } }
   | { tipo: 'recusa'; dados: { motivo: MotivoRecusa } }
   | { tipo: 'sinal'; dados: { hora: number; resposta: boolean } }
   | { tipo: 'retomar'; dados: { recebidas: number } };
@@ -97,7 +98,9 @@ function lerDados(tipo: unknown, d: Objeto): Mensagem | null {
       if (typeof d.nome !== 'string' || typeof d.idJogador !== 'string') return null;
       if (!/^[a-z0-9]{16}$/.test(d.idJogador)) return null;
       const nome = limparTexto(d.nome, NOME_MAXIMO);
-      return nome ? { tipo, dados: { nome, idJogador: d.idJogador } } : null;
+      // Retrato ausente ou desconhecido não impede a partida: a tela usa o primeiro.
+      const retrato = ehContador(d.retrato, TOTAL_RETRATOS - 1) ? { retrato: d.retrato } : {};
+      return nome ? { tipo, dados: { nome, idJogador: d.idJogador, ...retrato } } : null;
     }
     case 'recusa':
       return umDe(d.motivo, ['sala-cheia', 'versao']) ? { tipo, dados: { motivo: d.motivo } } : null;

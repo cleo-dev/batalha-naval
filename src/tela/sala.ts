@@ -2,10 +2,13 @@ import { Partida, type Salvo } from '../partida/partida';
 import { Conexao, type Estado } from '../rede/conexao';
 import type { MotivoRecusa } from '../rede/protocolo';
 import { esquecerSala, guardarPartida, guardarSala, montarLink, recuperarPartida, type Sala } from '../rede/sala';
+import { botaoDeAjuda } from './ajuda';
 import { telaBatalha } from './batalha';
 import { el } from './dom';
 import { telaFim } from './fim';
 import { telaPosicionamento } from './posicionamento';
+import { retratoDe } from './retratos';
+import { ambiente } from './som';
 import { telaPequena, type Contexto, type Vista } from './vista';
 
 const TEXTOS: Record<Estado, [titulo: string, detalhe: string]> = {
@@ -65,6 +68,7 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
   const contexto = (p: Partida): Contexto => ({
     partida: p,
     rival: () => sala.nomeRival ?? 'Rival',
+    retrato: (quem) => (quem === 'eu' ? sala.retrato : sala.retratoRival) ?? 0,
     conectado: () => estado === 'conectado',
     sair,
   });
@@ -75,6 +79,7 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
     if (!jogando) {
       chaveDaVista = '';
       vista = undefined;
+      ambiente(false);
       app.className = '';
       app.replaceChildren(espera.raiz);
       espera.mostrar(estado, motivo);
@@ -96,7 +101,9 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
       chaveDaVista = `${nome}${numero}`;
       const criar = { posicionando: telaPosicionamento, batalha: telaBatalha, fim: telaFim }[nome];
       vista = criar(contexto(partida!));
+      ambiente(nome !== 'fim');
       palco.replaceChildren(vista.raiz);
+      scrollTo(0, 0); // no celular a página é mais alta que a tela
       document.title = 'Batalha Naval';
     }
     if (!palco.isConnected) {
@@ -110,7 +117,7 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
   }
 
   function aoTeclar(evento: KeyboardEvent): void {
-    if (!(evento.target instanceof HTMLInputElement)) vista?.tecla?.(evento);
+    if (!(evento.target instanceof HTMLInputElement) && !document.querySelector('dialog[open]')) vista?.tecla?.(evento);
   }
 
   function iniciar(): void {
@@ -133,8 +140,9 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
         else if (antes === 'conectado') partida!.aoCair();
         desenhar();
       },
-      aoConhecerRival: (nome) => {
+      aoConhecerRival: (nome, retrato) => {
         sala.nomeRival = nome;
+        sala.retratoRival = retrato;
         guardarSala(sala);
       },
       aoReceber: (envelope) => partida!.receber(envelope),
@@ -171,6 +179,7 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
 
   return () => {
     fechada = true;
+    ambiente(false);
     clearInterval(pulso);
     clearTimeout(adiado);
     removeEventListener('keydown', aoTeclar);
@@ -220,11 +229,12 @@ function telaEspera(sala: Sala, tentar: () => void, sair: () => void) {
   );
   const raiz = el(
     'section',
-    { class: 'painel' },
+    { class: 'painel espera' },
+    retratoDe(sala.retrato),
     situacao,
     aviso,
     convite,
-    el('div', { class: 'linha acoes' }, repetir, el('button', { type: 'button', click: sair }, 'Sair da sala')),
+    el('div', { class: 'linha acoes' }, repetir, botaoDeAjuda(), el('button', { type: 'button', click: sair }, 'Sair da sala')),
   );
   return {
     raiz,

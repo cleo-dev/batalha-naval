@@ -2,7 +2,7 @@
 
 Batalha 1v1 online, por turnos, com navios que acumulam energia e disparam especiais. Inspirada nas regras do Mega Batalha Naval, com visual próprio de pintura a óleo em uma cidade portuária em ruínas.
 
-**Situação:** em construção. Já dá para jogar a partida completa, com energia, os 12 especiais, conferência e revanche. Sons, retratos e calibragem vêm a seguir.
+**Situação:** em construção. Já dá para jogar a partida completa, com energia, os 12 especiais, sons, retratos, conferência e revanche. Falta calibrar os valores jogando.
 
 **Endereço:** https://cleo-dev.github.io/batalha-naval/
 
@@ -30,7 +30,7 @@ Precisa do Node 24.
 - `npm ci` instala as dependências.
 - `npm run dev` abre o jogo no computador.
 - `npm run tipos`, `npm run teste` e `npm run build` verificam tipos, regras e construção.
-- `npm run arte` refaz as imagens dos navios e do porto a partir dos modelos em `arte/`.
+- `npm run arte` refaz as imagens dos navios, dos capitães e do porto a partir dos modelos em `arte/`.
 - `npm run teste:navegador` joga com dois navegadores reais. No Windows usa o Edge já instalado.
 
 Cada envio para `main` roda tudo isso e, se passar, publica o site.

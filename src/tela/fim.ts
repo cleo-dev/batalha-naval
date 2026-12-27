@@ -1,5 +1,7 @@
 import type { Autor, MotivoFim } from '../partida/estado';
 import { el } from './dom';
+import { retratoDe } from './retratos';
+import { controleDeSom, tocar } from './som';
 import { meuQuadro, quadroInimigo } from './quadros';
 import { Tabuleiro } from './tabuleiro';
 import type { Contexto, Vista } from './vista';
@@ -19,13 +21,15 @@ function explicar(motivo: MotivoFim, venci: boolean, rival: string): string {
   }
 }
 
-export function telaFim({ partida, rival, sair }: Contexto): Vista {
+export function telaFim({ partida, rival, retrato, sair }: Contexto): Vista {
   const inimigo = new Tabuleiro('Frota inimiga');
   const meu = new Tabuleiro('Sua frota');
   const conferencia = el('p', { class: 'conferencia', role: 'status' });
   const revanche = el('button', { type: 'button', class: 'principal', click: () => partida.pedirRevanche() });
   const { fim, lances } = partida.estado;
   const venci = fim?.vencedor === 'eu';
+
+  tocar([venci ? 'vitoria' : 'derrota', 350]);
 
   const conta = (autor: Autor) => {
     const casas = lances
@@ -42,6 +46,7 @@ export function telaFim({ partida, rival, sair }: Contexto): Vista {
     el(
       'aside',
       { class: 'painel' },
+      el('div', { class: 'capitaes-do-fim' }, retratoDe(retrato('eu'), venci || !fim?.vencedor ? '' : 'perdeu'), retratoDe(retrato('rival'), venci ? 'perdeu' : '')),
       el('h1', {}, !fim?.vencedor ? 'Sem vencedor' : venci ? 'Vitória' : 'Derrota'),
       el('p', {}, fim ? (!fim.vencedor && fim.motivo === 'queda' ? 'Os dois lados perderam o contato por tempo demais.' : explicar(fim.motivo, venci, rival())) : ''),
       el(
@@ -53,6 +58,7 @@ export function telaFim({ partida, rival, sair }: Contexto): Vista {
       ),
       conferencia,
       el('div', { class: 'linha acoes' }, revanche, el('button', { type: 'button', click: sair }, 'Sair da sala')),
+      controleDeSom(),
     ),
     inimigo.raiz,
     meu.raiz,

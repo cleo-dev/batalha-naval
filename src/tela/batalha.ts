@@ -4,12 +4,16 @@ import { ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, LIMITE_TURNO_1, NAVIOS, NOMES, 
 import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa } from '../regras/pecas';
 import { ordenar, type Efeito, type Ordem } from '../regras/salva';
 import type { Mira } from '../partida/partida';
-import { animarSalva, cronometrar } from './disparos';
+import { botaoDeAjuda } from './ajuda';
+import { animarSalva, cronometrar, sonsDaSalva } from './disparos';
 import { el } from './dom';
+import { ligarLupa } from './lupa';
 import { imagemDaPeca } from './navios';
 import { meuQuadro, quadroInimigo } from './quadros';
+import { retratoDe } from './retratos';
+import { controleDeSom, tocar } from './som';
 import { Tabuleiro } from './tabuleiro';
-import { alternarVista, confirmarNoBotao, movimentoReduzido, relogio, toque, vistaPlana, type Contexto, type Vista } from './vista';
+import { alternarVista, confirmarNoBotao, movimentoReduzido, relogio, telaPequena, toque, vistaPlana, type Contexto, type Vista } from './vista';
 
 const PAUSA = 1_100; // para ver onde os tiros caíram antes de trocar o destaque
 
@@ -49,7 +53,7 @@ function descreverEspecial({ acao, casa, giro, fragata }: Ordem, efeito: Efeito)
   return `${nome} em ${onde}: ${partes.join(', ')}.${exposta}`;
 }
 
-export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
+export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): Vista {
   let selecionado: NavioId | null = null;
   /** Ação escolhida para cada navio neste turno, com ou sem alvo. */
   let escolhas = new Map<NavioId, Acao>();
@@ -67,6 +71,10 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   let noArAte = 0;
   let atrasos: Map<number, number> | undefined;
   let interromper: (() => void) | undefined;
+  let calar: (() => void) | undefined;
+  let calarSino: (() => void) | undefined;
+  let fimDaSalva: ReturnType<typeof setTimeout> | undefined;
+  let segundoAvisado = 0;
 
   const inimigo = new Tabuleiro('Tabuleiro inimigo', { escolher: tocarInimigo, passar: (casa) => passar('inimigo', casa) });
   const meu = new Tabuleiro('Seu tabuleiro', {
@@ -81,6 +89,8 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   const vez = el('h1');
   const tempo = el('strong', { class: 'tempo' });
   const recado = el('p', { class: 'recado', role: 'status' });
+  const urgencia = el('p', { class: 'so-leitor', role: 'alert' });
+  const capitaes = { eu: retratoDe(retrato('eu')), rival: retratoDe(retrato('rival')) };
   const placar = el('ul', { class: 'placar', 'aria-label': 'Frota inimiga' });
   const registro = el('ol', { class: 'registro', 'aria-label': 'Registro da batalha' });
   const trocar = el('button', { type: 'button', class: 'so-pequena', click: () => destacar(destaque === 'meu' ? 'inimigo' : 'meu') });
@@ -135,14 +145,29 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   const raiz = el(
     'div',
     { class: 'mesa batalha' },
-    el('header', { class: 'topo' }, el('div', {}, vez, recado, selos), tempo, placar),
+    el('header', { class: 'topo' }, el('div', { class: 'duelo' }, capitaes.eu, capitaes.rival), el('div', { class: 'dizeres' }, vez, recado, selos), tempo, placar, urgencia),
     inimigo.raiz,
     meu.raiz,
     acoes,
     el('aside', { class: 'lateral' }, registro, el('div', { class: 'linha' }, trocar, vista, desistir, encerrar)),
+    el('div', { class: 'ferramentas' }, botaoDeAjuda(), controleDeSom()),
     ajuste,
     el('footer', { class: 'barra' }, el('div', { class: 'navios' }, ...botoes.map((b) => b.botao)), atirar),
   );
+
+  ligarLupa(
+    inimigo,
+    () => partida.minhaVez,
+    (casa) => {
+      if (selecionado && tipoDe(acaoDe(selecionado)) === 'proprio') return;
+      cursor = indice(casa);
+      atualizar();
+    },
+  );
+  // Um clique fora dos botões mostra logo o resultado.
+  raiz.addEventListener('pointerdown', (evento) => {
+    if (Date.now() < noArAte && !(evento.target as Element).closest('button:not(.casa), input')) pular();
+  });
 
   const semMira = () => vivosDe(partida.estado, 'eu').find((id) => !partida.miras.has(id)) ?? null;
   const maximo = () => Math.min(vivosDe(partida.estado, 'eu').length, partida.estado.turno === 1 ? LIMITE_TURNO_1 : 6);
@@ -267,7 +292,10 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   function acompanharTurno(): void {
     const { estado } = partida;
     if (estado.turno === turnoVisto) return;
+    const primeiro = !turnoVisto;
     turnoVisto = estado.turno;
+    segundoAvisado = 0;
+    if (estado.vez === 'eu') calarSino = tocar(['vez', Math.max(primeiro ? 300 : 0, noArAte - Date.now() + 250), 0.8]);
     cursor = null;
     escolhas = new Map();
     selecionado = estado.vez === 'eu' ? semMira() : null;
@@ -275,6 +303,20 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     clearTimeout(troca);
     if (!estado.lances.length || movimentoReduzido.matches) destaque = proximo;
     else troca = setTimeout(() => destacar(proximo), Math.max(0, noArAte - Date.now()) + PAUSA);
+  }
+
+  function pular(): void {
+    interromper?.();
+    calar?.();
+    clearTimeout(fimDaSalva);
+    noArAte = Date.now();
+    atrasos = undefined;
+    raiz.classList.add('pulada');
+    clearTimeout(troca);
+    troca = setTimeout(() => destacar(partida.minhaVez ? 'inimigo' : 'meu'), PAUSA);
+    calarSino?.();
+    if (partida.minhaVez) calarSino = tocar(['vez', 200, 0.8]);
+    atualizar();
   }
 
   /** Mostra no ar a salva que acabou de ser resolvida. */
@@ -286,15 +328,20 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     lancesAnimados = lances.length;
     atrasos = undefined;
     interromper?.();
-    if (!lance || primeiraVez || movimentoReduzido.matches || document.hidden) return;
+    clearTimeout(fimDaSalva);
+    raiz.classList.remove('pulada');
+    if (!lance || primeiraVez) return;
     const salva = cronometrar(lance.ordens, lance.resultado.efeitos);
     if (!salva.total) return;
+    calar = tocar(...sonsDaSalva(salva));
+    if (movimentoReduzido.matches || document.hidden) return;
 
     const meuTiro = lance.autor === 'eu';
     destaque = meuTiro ? 'inimigo' : 'meu';
     ({ atrasos } = salva);
     noArAte = Date.now() + salva.total;
     const alvo = meuTiro ? inimigo : meu;
+    if (telaPequena.matches) requestAnimationFrame(() => alvo.raiz.scrollIntoView({ block: 'center', behavior: 'smooth' })); // o botão de atirar fica longe do tabuleiro
     interromper = animarSalva(
       raiz,
       salva,
@@ -306,7 +353,7 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
       (i) => alvo.pontoDaCasa(i),
       () => alvo.raiz.querySelector<HTMLElement>('.plano')!.offsetWidth / 14,
     );
-    setTimeout(() => {
+    fimDaSalva = setTimeout(() => {
       atrasos = undefined;
       atualizar();
     }, salva.total);
@@ -324,6 +371,8 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     const plana = vistaPlana();
     raiz.dataset.destaque = destaque;
     raiz.dataset.vez = minhaVez ? 'eu' : 'rival';
+    capitaes.eu.classList.toggle('espera', !minhaVez);
+    capitaes.rival.classList.toggle('espera', minhaVez);
     vista.textContent = plana ? 'Vista isométrica' : 'Vista plana';
     trocar.textContent = destaque === 'meu' ? 'Ver o inimigo' : 'Ver o seu';
 
@@ -411,6 +460,12 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
       : miras.size
         ? `Ao zerar, ${miras.size === 1 ? '1 navio vai' : `${miras.size} navios vão`} atirar`
         : 'Ao zerar, você passa a vez';
+    if (urgencia.textContent !== raiz.dataset.aviso) urgencia.textContent = raiz.dataset.aviso ? `15 segundos. ${raiz.dataset.aviso}.` : '';
+    const segundo = Math.ceil((restante ?? 60_000) / 1000);
+    if (urgente && segundo <= 5 && segundo > 0 && segundo !== segundoAvisado) {
+      segundoAvisado = segundo;
+      tocar(['alerta']);
+    }
     encerrar.hidden = !podeEncerrar;
     encerrar.textContent = podeEncerrar === 'queda' ? 'Encerrar e vencer (rival ausente)' : 'Encerrar e vencer (rival parado)';
   }

@@ -5,6 +5,16 @@ const id = 'abcdefghjkmnp234';
 const cru = (parte: object) => JSON.stringify({ v: VERSAO_PROTOCOLO, seq: 1, ...parte });
 
 describe('protocolo', () => {
+  it('lê o retrato do `ola` e ignora um inválido sem recusar o jogador', () => {
+    const ler = (retrato: unknown) => lerMensagem(JSON.stringify({ v: VERSAO_PROTOCOLO, seq: 0, tipo: 'ola', dados: { nome: 'Ana', idJogador: 'a'.repeat(16), retrato } }));
+    expect(ler(7)).toMatchObject({ ok: true, envelope: { dados: { retrato: 7 } } });
+    for (const ruim of [8, -1, 1.5, '3', null, {}]) {
+      const lido = ler(ruim);
+      expect(lido).toMatchObject({ ok: true, envelope: { dados: { nome: 'Ana' } } });
+      expect(JSON.stringify(lido)).not.toContain('retrato');
+    }
+  });
+
   it('lê de volta o que escreve', () => {
     const mensagem = { tipo: 'ola', dados: { nome: 'Ana', idJogador: id } } as const;
     expect(lerMensagem(escreverMensagem(mensagem, 7))).toEqual({

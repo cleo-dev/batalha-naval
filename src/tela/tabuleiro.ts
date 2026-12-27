@@ -2,7 +2,7 @@ import { LADO, TOTAL_CASAS, type PecaId } from '../regras/constantes';
 import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa, type Peca } from '../regras/pecas';
 import { el } from './dom';
 import { pintadoEm, retrato } from './navios';
-import { centroDaPeca, desprojetar, emOrdemDeFundo, type Ponto } from './projecao';
+import { centroDaPeca, desprojetar, emOrdemDeFundo, projetar, type Ponto } from './projecao';
 
 export type MarcaVisual = 'agua' | 'acerto' | 'afundado' | 'boia' | 'detectada' | 'livre';
 export type PecaVisual = { peca: Peca; estado: 'inteira' | 'afundada' | 'valida' | 'invalida' | 'revelada'; solta?: boolean };
@@ -43,6 +43,7 @@ export class Tabuleiro {
   private readonly camada = el('div', { class: 'pecas', 'aria-hidden': 'true' });
   private readonly leitura = el('p', { class: 'leitura', 'aria-hidden': 'true' });
   private readonly desenhadas = new Map<string, HTMLImageElement>();
+  private readonly fogos = new Map<number, HTMLImageElement>();
   private readonly trocas = new Map<string, ReturnType<typeof setTimeout>>();
   private marcas: readonly (MarcaVisual | null)[] = [];
   private foco = 0;
@@ -146,7 +147,30 @@ export class Tabuleiro {
       if (casa.getAttribute('aria-label') !== dito) casa.setAttribute('aria-label', dito);
     }
     this.marcas = [...marcas];
+    this.desenharFogo(plana, atrasos);
     this.desenharPecas(pecas, plana, atrasos);
+  }
+
+  /** Fumaça e fogo nas casas atingidas de navios que ainda flutuam. */
+  private desenharFogo(plana: boolean, atrasos?: Atrasos): void {
+    for (const [i, marca] of this.marcas.entries()) {
+      let fogo = this.fogos.get(i);
+      if (marca !== 'acerto') {
+        fogo?.remove();
+        this.fogos.delete(i);
+        continue;
+      }
+      if (!fogo) {
+        fogo = el('img', { class: 'fogo', src: `${import.meta.env.BASE_URL}arte/fogo.webp`, alt: '', draggable: 'false' });
+        fogo.style.setProperty('--atraso', `${atrasos?.get(i) ?? 0}ms`);
+        fogo.style.setProperty('--fase', `${-(i % 7) * 0.37}s`);
+        this.fogos.set(i, fogo);
+        this.camada.append(fogo);
+      }
+      const { l, c } = casaDe(i);
+      const { x, y } = projetar(l + 0.5, c + 0.5, plana);
+      Object.assign(fogo.style, { left: `calc(50% + var(--casa) * ${x})`, top: `calc(50% + var(--casa) * ${y})`, zIndex: String(100 + l + c) });
+    }
   }
 
   private desenharPecas(pecas: readonly PecaVisual[], plana: boolean, atrasos?: Atrasos): void {
@@ -166,6 +190,8 @@ export class Tabuleiro {
       const { x, y } = centroDaPeca(peca, plana);
       const alvo = desenho;
       const mostrar = () => {
+        this.trocas.delete(peca.id);
+        if (afundada && espera) alvo.classList.add('afundando');
         if (alvo.getAttribute('src') !== url) alvo.src = url;
         alvo.dataset.estado = estado;
         alvo.style.visibility = '';
@@ -178,7 +204,14 @@ export class Tabuleiro {
           if (nova) alvo.style.visibility = 'hidden';
           this.trocas.set(peca.id, setTimeout(mostrar, espera));
         } else mostrar();
-      } else if (!espera) alvo.dataset.estado = estado;
+      } else if (!espera) {
+        // A animação foi pulada: o que estava marcado para depois aparece agora.
+        if (this.trocas.has(peca.id)) {
+          clearTimeout(this.trocas.get(peca.id));
+          mostrar();
+        }
+        alvo.dataset.estado = estado;
+      }
       alvo.classList.toggle('solta', !!solta);
       Object.assign(alvo.style, {
         zIndex: String(solta ? pecas.length : ordem), // a peça arrastada passa por cima das outras
@@ -192,6 +225,17 @@ export class Tabuleiro {
       if (atuais.has(id)) continue;
       desenho.remove();
       this.desenhadas.delete(id);
+    }
+  }
+
+  /** Repete a aparência de uma casa em outro elemento, para a lupa. */
+  copiarCasa(i: number | null, destino: HTMLElement): void {
+    const casa = i === null ? null : this.casas[i]!;
+    destino.className = casa ? ['casa', ...['area', 'escudo'].filter((x) => casa.classList.contains(x))].join(' ') : 'casa fora';
+    for (const dado of ['marca', 'mira'] as const) {
+      const valor = casa?.dataset[dado];
+      if (valor) destino.dataset[dado] = valor;
+      else delete destino.dataset[dado];
     }
   }
 

@@ -4,6 +4,7 @@ import { percurso, type Sentido } from '../regras/areas';
 import { indice } from '../regras/pecas';
 import { ordenar, type CasaAtingida, type Efeito, type Ordem } from '../regras/salva';
 import type { Ponto } from './projecao';
+import type { NomeDoSom } from './som';
 
 const VOO = 720;
 const INTERVALO = 300;
@@ -31,6 +32,20 @@ export function cronometrar(ordens: readonly Ordem[], efeitos: readonly Efeito[]
     parte += INTERVALO + efeito.casas.length * entre * 0.6;
   }
   return { tiros, atrasos, total: tiros.length ? Math.max(...tiros.map((t) => t.cai + t.efeito.casas.length * t.entre)) + IMPACTO : 0 };
+}
+
+/** Os sons da salva, nos mesmos tempos dos desenhos. */
+export function sonsDaSalva({ tiros }: Cronograma): [NomeDoSom, number, number][] {
+  return tiros.flatMap(({ ordem: { acao }, efeito, parte, cai, entre }): [NomeDoSom, number, number][] => {
+    if (acao === 'pulso') return [['pulso', parte, 1]];
+    if (acao === 'radar' || acao === 'sonar' || acao === 'satelite') return [['radar', parte, 1]];
+    const forca = 1 / Math.sqrt(Math.max(1, efeito.casas.length / 2)); // muitas casas de uma vez, cada uma mais baixa
+    return [
+      [acao === 'torpedo' ? 'torpedo' : 'disparo', parte, 0.8],
+      ...efeito.casas.map((casa, k): [NomeDoSom, number, number] => [casa.estado === 'acerto' ? 'impacto' : casa.estado, cai + k * entre, forca]),
+      ...(efeito.afundados.length ? [['naufragio', cai + efeito.casas.length * entre + 120, 1] as [NomeDoSom, number, number]] : []),
+    ];
+  });
 }
 
 const LARANJA = '#f08a3c';

@@ -74,7 +74,11 @@
 - **T-60** Escolher e clicar em casa livre move; clicar de novo na peça gira.
 - **T-63** Nas duas vistas, cada peça fica exatamente sobre as próprias casas.
 - **T-61, T-62** (Vitest) Conversão entre tela e casa, e busca da vaga mais próxima.
-- **T-57** (etapa 5) Verificação automática de acessibilidade em todas as telas.
+- **T-57** Verificação automática de acessibilidade em todas as telas, no computador e no celular.
+- **T-64** Os capitães escolhidos aparecem dos dois lados e continuam após recarregar.
+- **T-65** Um clique pula a animação e mostra o resultado.
+- **T-66** Segurar o dedo abre a lupa; soltar escolhe a casa do centro.
+- **T-67** Os sons saem de fato após o primeiro gesto; o mudo cala tudo e é lembrado.
 
 ## 5. Manual, antes de cada versão
 

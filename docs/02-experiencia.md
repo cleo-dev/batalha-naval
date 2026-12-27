@@ -55,8 +55,8 @@ As fontes ficam hospedadas no próprio site. Conferir a licença de cada uma ao 
 
 ## 5. Telas
 
-1. **Início:** cena do porto, nome do jogador, "Criar partida" e "Como jogar". Quem abre um link de convite vê "Entrar na partida".
-2. **Sala de espera:** link com botão "Copiar convite", estado da conexão e escolha do retrato.
+1. **Início:** cena do porto, nome do jogador, escolha do capitão, "Criar partida" e "Como jogar". Quem abre um link de convite vê "Entrar na partida".
+2. **Sala de espera:** link com botão "Copiar convite", estado da conexão e o seu capitão.
 3. **Posicionamento:** seu tabuleiro grande, peças arrastáveis, "Girar", "Sortear", "Pronto" e relógio de 90 s.
 4. **Batalha:** tela principal, descrita abaixo.
 5. **Fim:** resultado, os dois tabuleiros revelados, conferência da partida, estatísticas e "Revanche".
@@ -107,7 +107,9 @@ Cada mira fixada mostra o ícone do navio e pode ser desfeita com um clique. Bot
 Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x13 px: pequeno demais para o dedo. Por isso:
 
 - **Vista plana** é o padrão no celular: grade reta vista de cima, com casas de cerca de 25 px e a mesma pintura.
-- Tocar **seleciona** a casa e abre as setas de ajuste (a lupa fica para a etapa 5); um toque em "Fixar" confirma.
+- Tocar **seleciona** a casa e abre as setas de ajuste; um toque em "Fixar" confirma.
+- Segurar o dedo abre uma **lupa** de 5x5 casas, que acompanha o dedo; soltar seleciona a casa do centro.
+- Ao atirar, a página rola até o tabuleiro atingido.
 - Pinça para zoom e arraste para mover.
 - Um botão alterna entre os tabuleiros; a barra de navios vira carrossel.
 - A vista plana também pode ser ligada no computador.
@@ -129,7 +131,7 @@ Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x1
 - A salva é mostrada em sequência, na ordem da R-12, em no máximo 5 s no total. Um clique pula.
 - Tiro: arco, impacto e marca em forma de pincelada. Navio afundado: a tinta "escorre" e vira destroços.
 - Com `prefers-reduced-motion`, os resultados aparecem de uma vez, sem tremor nem pulso.
-- Sons: mar e vento de fundo, disparo, água, impacto, naufrágio, radar, início da vez, alerta de tempo. Volume e mudo sempre à mão.
+- Sons: mar e vento de fundo, disparo, água, impacto, naufrágio, radar, início da vez, alerta de tempo. Tudo é sintetizado na hora em `src/tela/som.ts`, sem arquivos. O mudo está em todas as telas da partida; na batalha, o volume fica em "Como jogar".
 
 ## 9. Acessibilidade
 
@@ -180,4 +182,4 @@ Complementos:
 
 Gerar primeiro **um navio, um retrato e a água** e testar juntos na tela. Só produzir o resto depois de aprovar esse trio. O fundo transparente é recortado à parte, e a retícula é aplicada pelo jogo, não na imagem do navio, para não borrar em tamanhos pequenos.
 
-Enquanto a arte não existe, o jogo usa formas simples com as cores deste documento e um porto pintado por código (`src/tela/fundo.ts`).
+**Como foi feito:** os textos acima ficaram como alternativa. A arte em uso é gerada pelo próprio projeto com `npm run arte`: navios e porto são modelos 3D repintados por filtro, e os capitães são rostos esculpidos em `arte/capitaes.ts` e cobertos por pinceladas em camadas. Em vez de uma versão avariada de cada navio, o fogo aparece na casa atingida.

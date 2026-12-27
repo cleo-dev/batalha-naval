@@ -14,7 +14,8 @@ const tarefas = [];
 for (const id of ['porta_avioes', 'cruzador', 'destroyer', 'fragata', 'submarino', 'corveta', 'boia'])
   for (const vista of id === 'boia' ? ['iso-h', 'topo'] : ['iso-h', 'iso-v', 'topo'])
     for (const afundado of [false, true]) tarefas.push({ nome: `${id}-${vista}${afundado ? '-afundado' : ''}`, fazer: ['peca', id, vista, afundado] });
-tarefas.push({ nome: 'baia', fazer: ['baia'] }, { nome: 'agua', fazer: ['agua'] });
+tarefas.push({ nome: 'baia', fazer: ['baia'] }, { nome: 'agua', fazer: ['agua'] }, { nome: 'fogo', fazer: ['fogo'] });
+for (let n = 0; n < 8; n++) tarefas.push({ nome: `capitao-${n}`, fazer: ['capitao', n] });
 const fila = tarefas.filter((t) => t.nome.includes(filtro));
 
 let total = 0;

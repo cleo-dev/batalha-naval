@@ -1,7 +1,9 @@
 import { NOMES, TEMPO_POSICIONAR, TOTAL_CASAS, type PecaId } from '../regras/constantes';
 import { casasDa, dimensoes, encaixar, indice, podeFicar, vagaMaisPerto, type Casa, type Peca } from '../regras/pecas';
+import { botaoDeAjuda } from './ajuda';
 import { el } from './dom';
 import { adiantarImagens } from './navios';
+import { controleDeSom } from './som';
 import { Tabuleiro } from './tabuleiro';
 import { alternarVista, relogio, vistaPlana, type Contexto, type Vista } from './vista';
 
@@ -36,6 +38,7 @@ export function telaPosicionamento({ partida, rival, conectado }: Contexto): Vis
       tempo,
       dica,
       el('div', { class: 'linha' }, girar, sortear, vista, pronto),
+      el('div', { class: 'linha ferramentas' }, botaoDeAjuda(), controleDeSom()),
     ),
   );
 

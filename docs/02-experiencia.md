@@ -20,9 +20,9 @@ Nome, personagens, textos, sons e imagens são originais. Nada é copiado do Meg
 
 O estilo é turvo, e batalha naval exige ler casas pequenas com precisão. Por isso:
 
-- Cenário, navios e retratos são pintados. Grade, marcadores, números e textos são vetoriais e nítidos.
+- Cenário e navios são pintados. Grade, marcadores, símbolos dos jogadores, números e textos são vetoriais e nítidos.
 - A água sob a grade tem pouco contraste. As pinceladas fortes ficam no cais, em volta do tabuleiro.
-- A retícula de pontos cobre cenário e retratos, **nunca** texto, grade ou marcadores.
+- A retícula de pontos cobre o cenário, **nunca** texto, grade ou marcadores.
 
 ## 3. Cores
 
@@ -55,8 +55,8 @@ As fontes ficam hospedadas no próprio site. Conferir a licença de cada uma ao 
 
 ## 5. Telas
 
-1. **Início:** cena do porto, nome do jogador, escolha do capitão, "Criar partida" e "Como jogar". Quem abre um link de convite vê "Entrar na partida".
-2. **Sala de espera:** link com botão "Copiar convite", estado da conexão e o seu capitão.
+1. **Início:** cena do porto, nome do jogador, escolha do símbolo (âncora, leme, farol, bússola, boia, sino, tridente ou onda), "Criar partida" e "Como jogar". Quem abre um link de convite vê "Entrar na partida".
+2. **Sala de espera:** link com botão "Copiar convite", estado da conexão e o seu símbolo.
 3. **Posicionamento:** seu tabuleiro grande, peças arrastáveis, "Girar", "Sortear", "Pronto" e relógio de 90 s.
 4. **Batalha:** tela principal, descrita abaixo.
 5. **Fim:** resultado, os dois tabuleiros revelados, conferência da partida, estatísticas e "Revanche".
@@ -136,8 +136,11 @@ Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x1
 - A salva sai em sequência, na ordem da R-12: de 3 a 9 s, conforme o número de tiros. Um clique pula.
 - Cada navio ataca do seu jeito: canhão com clarão, fumaça e coice; aviões do Porta-Aviões; foguetes com rastro da Fragata e do Submarino; ondas de radar e sonar.
 - Acerto explode, sacode a tela e clareia de leve (no máximo um clarão por tiro). Naufrágio explode casa por casa e sacode mais. Água levanta uma coluna. Navio em chamas continua soltando fumaça.
+- **Uma costa só:** as suas águas ficam à esquerda e as do rival, mais frias, à direita. No fim de cada ataque há uma pausa para ver o resultado, e então a câmera desliza até o outro lado com a faixa "Sua vez" ou "Vez de Fulano". Os painéis só voltam quando ela chega. Clicar antecipa.
+- **Entre telas:** a câmera se aproxima do porto no posicionamento, o mesmo mapa segue para a batalha, e no fim a cena escurece sobre o último naufrágio e se afasta. O resto troca com fusão.
+- **Mar vivo:** água e gelo ondulam devagar, com cais e casas parados; navios e boias balançam cada um no seu ritmo, sem mexer na grade nem no clique. Se a placa de vídeo faltar ou não der conta, vale a imagem fixa.
 - Ao mirar, um tracejado liga cada navio ao alvo, com os traços correndo no sentido do tiro. No ar, o caminho que falta aparece fraco, o percorrido fica forte, e o alvo e a área ficam marcados até o impacto.
-- A animação informa, então aparece mesmo com `prefers-reduced-motion`. "Animação dos tiros" em "Como jogar" desliga tudo e mostra o resultado na hora.
+- A animação informa, então aparece mesmo com `prefers-reduced-motion`. "Animações" em "Como jogar" desliga tudo, inclusive o mar e a câmera, e mostra o resultado na hora.
 - Sons: mar e vento de fundo, disparo, água, impacto, naufrágio, radar, início da vez, alerta de tempo. Cada som usa o arquivo de mesmo nome em `src/sons/`, se houver; senão, é sintetizado em `src/tela/som.ts`. O mudo está em todas as telas da partida; na batalha, o volume fica em "Como jogar".
 
 ## 9. Acessibilidade
@@ -157,7 +160,6 @@ Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x1
 | Textura de água, repetível | 1 | 1024x1024 |
 | Navios e boia, em isométrico: intacto, avariado, destroços | 7 x 3 = 21 | até 1024x768, fundo transparente |
 | Navios e boia, vistos de cima: intacto, avariado, destroços | 7 x 3 = 21 | até 1024x512, fundo transparente |
-| Retratos de capitães | 8 | 768x1024 |
 | Ilustração de cada especial | 12 | 768x512 |
 | Textura de retícula, repetível | 1 | 256x256 |
 
@@ -185,8 +187,7 @@ Complementos:
 - **Navio:** `single rusted aircraft carrier, 2:1 isometric view, soft overhead light, isolated on plain flat background` (trocar o tipo de navio)
 - **Avariado:** `same ship, burning deck, black smoke, torn hull`
 - **Destroços:** `same ship broken apart, half sunk, oil on water`
-- **Retrato:** trocar `isometric oil painting` por `expressionist painted portrait, distorted smeared face`, com `weary old navy captain, heavy coat, orange and teal accents`
 
-Gerar primeiro **um navio, um retrato e a água** e testar juntos na tela. Só produzir o resto depois de aprovar esse trio. O fundo transparente é recortado à parte, e a retícula é aplicada pelo jogo, não na imagem do navio, para não borrar em tamanhos pequenos.
+Gerar primeiro **um navio e a água** e testar juntos na tela. Só produzir o resto depois de aprovar. O fundo transparente é recortado à parte, e a retícula é aplicada pelo jogo, não na imagem do navio, para não borrar em tamanhos pequenos.
 
-**Como foi feito:** os textos acima ficaram como alternativa. A arte em uso é gerada pelo próprio projeto com `npm run arte`: navios e porto são modelos 3D repintados por filtro, e os capitães são rostos esculpidos em `arte/capitaes.ts` e cobertos por pinceladas em camadas. Em vez de uma versão avariada de cada navio, o fogo aparece na casa atingida.
+**Como foi feito:** os textos acima ficaram como alternativa. A arte em uso é gerada pelo próprio projeto com `npm run arte`: navios e porto são modelos 3D repintados por filtro, e `mar.webp` é a máscara que diz o que se mexe na baía. Os símbolos dos jogadores são desenhos chapados em `src/tela/retratos.ts`. Em vez de uma versão avariada de cada navio, o fogo aparece na casa atingida.

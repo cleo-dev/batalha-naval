@@ -3,6 +3,9 @@ import { casasDa, frotaValida, type Peca } from '../../src/regras/pecas';
 import { NOMES, type PecaId } from '../../src/regras/constantes';
 import { criar, entrar, posicionando, salvo } from './apoio';
 
+// Páginas esquecidas abertas seguem animando e roubam a máquina dos testes seguintes.
+test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())).then(() => {}));
+
 type Ponto = { x: number; y: number };
 
 async function naTela(browser: Parameters<typeof criar>[0], opcoes?: Parameters<typeof criar>[2]): Promise<Page> {

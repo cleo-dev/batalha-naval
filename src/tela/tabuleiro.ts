@@ -2,6 +2,7 @@ import { LADO, TOTAL_CASAS, type PecaId } from '../regras/constantes';
 import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa, type Peca } from '../regras/pecas';
 import { el } from './dom';
 import { pintadoEm, retrato } from './navios';
+import { correr, type Enquadre } from './transicao';
 import { centroDaPeca, desprojetar, emOrdemDeFundo, projetar, type Ponto } from './projecao';
 
 export type MarcaVisual = 'agua' | 'acerto' | 'afundado' | 'boia' | 'detectada' | 'livre';
@@ -47,10 +48,11 @@ export class Tabuleiro {
   private readonly trocas = new Map<string, ReturnType<typeof setTimeout>>();
   private marcas: readonly (MarcaVisual | null)[] = [];
   private foco = 0;
+  private pararVoo: (() => void) | undefined;
 
   constructor(
     rotulo: string,
-    acoes: { escolher?(casa: Casa): void; passar?(casa: Casa): void } = {},
+    acoes: { escolher?(casa: Casa): void; passar?(casa: Casa): void; /** As águas do rival têm outra cor. */ doRival?: boolean } = {},
   ) {
     this.casas = Array.from({ length: TOTAL_CASAS }, (_, i) =>
       el('button', { type: 'button', class: 'casa', 'data-i': String(i), tabindex: i ? '-1' : '0' }),
@@ -99,12 +101,13 @@ export class Tabuleiro {
     const plano = el(
       'div',
       { class: 'plano' },
+      el('div', { class: 'agua', 'aria-hidden': 'true' }),
       el('div', { class: 'letras', 'aria-hidden': 'true' }, ...Array.from({ length: LADO }, (_, n) => el('span', {}, String.fromCharCode(65 + n)))),
       el('div', { class: 'numeros', 'aria-hidden': 'true' }, ...Array.from({ length: LADO }, (_, n) => el('span', {}, String(n + 1)))),
     );
     this.raiz = el(
       'section',
-      { class: 'regiao', 'aria-label': rotulo },
+      { class: `regiao${acoes.doRival ? ' rival' : ''}`, 'aria-label': rotulo },
       el('h2', {}, rotulo),
       el('div', { class: 'moldura' }, el('div', { class: 'baia', 'aria-hidden': 'true' }), plano, this.camada, el('div', { class: 'plano toques' }, grade)),
       this.leitura,
@@ -181,6 +184,10 @@ export class Tabuleiro {
       const nova = !desenho;
       if (!desenho) {
         desenho = el('img', { class: 'peca', alt: '', draggable: 'false' });
+        // Cada casco boia no seu ritmo; os grandes, mais devagar.
+        const n = this.desenhadas.size;
+        desenho.style.setProperty('--ritmo', `${3.1 + casasDa(peca).length * 0.16 + (n % 3) * 0.35}s`);
+        desenho.style.setProperty('--fase', `${-((n * 1.37) % 5)}s`);
         this.desenhadas.set(peca.id, desenho);
         this.camada.append(desenho);
       }
@@ -250,6 +257,33 @@ export class Tabuleiro {
       if (desenho.style.rotate ? pintadoEm(desenho, v, 1 - u) : pintadoEm(desenho, u, v)) return id as PecaId;
     }
     return null;
+  }
+
+  /** Onde o tabuleiro está agora na janela. */
+  enquadre(): Enquadre {
+    const q = this.camada.getBoundingClientRect();
+    return { x: q.left + q.width / 2, y: q.top + q.height / 2, casa: this.casas[0]!.offsetWidth * (q.width / (this.camada.offsetWidth || 1)) };
+  }
+
+  /** Chega ao seu lugar vindo de outro, como uma câmera que se move. */
+  aproximar(de: Enquadre, dura: number): void {
+    this.pousar();
+    const { style } = this.raiz;
+    const para = this.enquadre();
+    if (!para.casa || !de.casa) return;
+    const canto = this.raiz.getBoundingClientRect();
+    style.transformOrigin = `${para.x - canto.left}px ${para.y - canto.top}px`;
+    this.pararVoo = correr(
+      dura,
+      (k) => (style.transform = `translate(${(de.x - para.x) * (1 - k)}px, ${(de.y - para.y) * (1 - k)}px) scale(${de.casa / para.casa + (1 - de.casa / para.casa) * k})`),
+      () => this.pousar(),
+    );
+  }
+
+  pousar(): void {
+    this.pararVoo?.();
+    this.pararVoo = undefined;
+    this.raiz.style.transform = this.raiz.style.transformOrigin = '';
   }
 
   /** Linha e coluna, com fração, de um ponto da janela. Pode cair fora do tabuleiro. */

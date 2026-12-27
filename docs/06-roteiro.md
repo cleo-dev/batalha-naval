@@ -50,10 +50,11 @@ Pode andar junto com a etapa 2.
 
 ## Etapa 5 · Acabamento
 
-- [x] Arte completa, animações, sons e retratos.
+- [x] Arte completa, animações, sons e símbolos dos jogadores.
 - [x] Celular (lupa), teclado e verificação automática de acessibilidade.
 - [x] Tela "Como jogar".
 - [x] Cena de combate e painéis novos no computador.
+- [x] Mar em movimento, navios boiando e câmera entre as duas baías.
 - [ ] Levar os painéis novos ao celular com o mesmo cuidado.
 - [ ] Trocar os sons sintetizados por gravações (ver `src/sons/LEIA-ME.md`).
 - [ ] Testar em celulares de verdade e com um leitor de tela.

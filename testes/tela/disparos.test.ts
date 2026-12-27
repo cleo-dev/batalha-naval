@@ -7,7 +7,7 @@ import type { Efeito, Ordem } from '../../src/regras/salva';
 
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 const { tremor } = await import('../../src/tela/cena');
-const { cronometrar, trancosDe } = await import('../../src/tela/disparos');
+const { cronometrar, DESLIZE, PAUSA, trancosDe } = await import('../../src/tela/disparos');
 
 const meio = { l: 6, c: 6 };
 const tiro = (estado: 'acerto' | 'agua') => cronometrar([{ navio: 'cruzador', acao: 'padrao', casa: meio }] as Ordem[], [{ navio: 'cruzador', casas: [{ ...meio, estado }], afundados: [] }] as unknown as Efeito[]);
@@ -32,7 +32,7 @@ describe('T-71: tremor e duração da cena', () => {
     expect(maior(agua, cai, agua.total)).toBe(0);
   });
 
-  it('a salva mais longa cabe na folga do relógio', () => {
+  it('a salva mais longa e a passagem da câmera cabem na folga do relógio', () => {
     const acoes: Acao[] = ['bombardeio', 'artilharia_pesada', 'cargas', 'missil', 'torpedo', 'satelite'];
     const ordens = NAVIOS.map((navio, n) => ({ navio, acao: acoes[n]!, casa: meio, ...(acoes[n] === 'bombardeio' ? { giro: 'h' } : acoes[n] === 'torpedo' ? { giro: 'direita' } : {}) })) as Ordem[];
     const efeitos = ordens.map(({ navio, acao, casa, giro }) => ({
@@ -41,6 +41,6 @@ describe('T-71: tremor e duração da cena', () => {
       // O pior caso: o maior navio afunda no último tiro.
       afundados: acao === 'torpedo' ? [{ id: 'porta_avioes', l: 0, c: 0, o: 'h' }] : [],
     })) as unknown as Efeito[];
-    expect(cronometrar(ordens, efeitos).total).toBeLessThan(FOLGA);
+    expect(cronometrar(ordens, efeitos).total + PAUSA + DESLIZE).toBeLessThan(FOLGA);
   });
 });

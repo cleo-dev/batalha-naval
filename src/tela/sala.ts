@@ -7,9 +7,11 @@ import { telaBatalha } from './batalha';
 import { el } from './dom';
 import { telaFim } from './fim';
 import { telaPosicionamento } from './posicionamento';
+import { enquadreDaCapa } from './mar';
 import { retratoDe } from './retratos';
 import { ambiente } from './som';
-import { telaPequena, type Contexto, type Vista } from './vista';
+import { trocar, type Enquadre } from './transicao';
+import { animado, telaPequena, type Contexto, type Vista } from './vista';
 
 const TEXTOS: Record<Estado, [titulo: string, detalhe: string]> = {
   registrando: ['Abrindo a sala…', 'Isso leva alguns segundos.'],
@@ -80,8 +82,8 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
       chaveDaVista = '';
       vista = undefined;
       ambiente(false);
+      if (!espera.raiz.isConnected || espera.raiz.classList.contains('saindo')) trocar(app, espera.raiz);
       app.className = '';
-      app.replaceChildren(espera.raiz);
       espera.mostrar(estado, motivo);
       return;
     }
@@ -97,19 +99,25 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
         return;
       }
     }
+    let de: Enquadre | undefined;
     if (chaveDaVista !== `${nome}${numero}`) {
+      // Do porto ao posicionamento e dele à batalha, o mapa segue de onde estava.
+      const continua = nome === 'posicionando' || (nome === 'batalha' && chaveDaVista === `posicionando${numero}`);
+      if (continua && animado()) de = vista?.enquadre?.() ?? enquadreDaCapa();
       chaveDaVista = `${nome}${numero}`;
       const criar = { posicionando: telaPosicionamento, batalha: telaBatalha, fim: telaFim }[nome];
       vista = criar(contexto(partida!));
       ambiente(nome !== 'fim');
-      palco.replaceChildren(vista.raiz);
+      palco.classList.toggle('mesmo-mapa', nome === 'batalha' && !!de);
+      trocar(palco, vista.raiz);
       scrollTo(0, 0); // no celular a página é mais alta que a tela
       document.title = 'Batalha Naval';
     }
     if (!palco.isConnected) {
+      trocar(app, faixa, palco);
       app.className = 'jogando';
-      app.replaceChildren(faixa, palco);
     }
+    if (de) vista!.chegar?.(de);
     const [titulo, detalhe] = TEXTOS[estado];
     const texto = estado === 'conectado' ? '' : `${titulo}. ${detalhe}`;
     if (faixa.textContent !== texto) faixa.textContent = texto;
@@ -186,7 +194,6 @@ export function abrirSala(app: HTMLElement, sala: Sala, aoSair: () => void): () 
     telaPequena.removeEventListener('change', desenhar);
     conexao?.encerrar();
     soltarTrava?.();
-    app.className = '';
     document.title = 'Batalha Naval';
   };
 }

@@ -32,7 +32,7 @@ Texto JSON, em canal confiável e ordenado:
 
 | Tipo | Quem envia | Conteúdo |
 |---|---|---|
-| `ola` | Ambos | Nome, identificador e, se houver, retrato do jogador (0 a 7). Retrato inválido é ignorado |
+| `ola` | Ambos | Nome, identificador e, se houver, símbolo do jogador (0 a 7), no campo `retrato`. Valor inválido é ignorado |
 | `recusa` | Anfitrião | Motivo |
 | `lacre` | Ambos | Lacre da frota e lacre do sorteio |
 | `sorteio` | Ambos | Número secreto do sorteio |
@@ -123,7 +123,7 @@ Campos opcionais de cada efeito:
 ## 6. Relógio
 
 - O jogador da vez controla o próprio prazo, guardado como **horário final**, não como contagem. Aba em segundo plano ou página recarregada não dá tempo extra.
-- Cada turno tem 10 s de folga antes dos 60, para a cena de combate terminar.
+- Cada turno tem 13 s de folga antes dos 60, para a cena de combate e a passagem da câmera terminarem.
 - Ao zerar, o navegador envia `ataque` com `porTempo: true` e as ordens já miradas. Sem nenhuma, `ordens` vai vazio e a vez passa (R-11).
 - O rival mostra o tempo estimado. Se nada chegar em 75 s, exibe "aguardando rival"; só trata como queda se o `sinal` também parar.
 
@@ -157,5 +157,5 @@ Toda mensagem recebida é validada antes do uso: tipo, tamanho máximo de 64 KB,
 
 - **Rede:** alguns pares de redes, como certas conexões 4G e corporativas, não aceitam conexão direta. O PeerJS [encerrou o relay (TURN) gratuito](https://www.github.com/peers/peerjs/issues/1182), embora o endereço ainda conste na configuração padrão; não contar com ele. Se falhar em 20 s, o jogo explica e sugere trocar de rede.
 - **PeerJS público:** é gratuito e sem garantia de disponibilidade. Se cair, não dá para iniciar nem retomar partidas, mas as já conectadas continuam. O endereço é configurável, para migrar para um servidor próprio.
-- **Privacidade:** em P2P, cada jogador pode descobrir o endereço IP do outro. A sala de espera avisa: jogue com quem você conhece.
+- **Privacidade:** em P2P, cada jogador pode descobrir o endereço IP do outro. O jogo é para amigos, então a tela não repete isso.
 - **Plano B:** contratar um TURN ou trocar `src/rede/conexao.ts` por um servidor. As regras e o protocolo não mudam.

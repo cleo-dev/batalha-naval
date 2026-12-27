@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { casasDa } from '../../src/regras/pecas';
 import { atirar, casa, casasDosNavios, comecar, criar, daVez, entrar, jogarAteOFim, passar, posicionando, salvo } from './apoio';
 
+// Páginas esquecidas abertas seguem animando e roubam a máquina dos testes seguintes.
+test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())).then(() => {}));
+
 test('T-50: partida completa, conferência e revanche com o outro começando', async ({ browser }) => {
   const [ana, bia] = await comecar(browser);
   await jogarAteOFim(ana, bia);

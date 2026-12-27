@@ -19,7 +19,7 @@ import { casasDoEscudo, type Ordem } from '../regras/salva';
 import { aplicar, casaLivre, novaPartida, ordensPermitidas, reagir, vivosDe, type Autor, type Estado, type Segredos } from './estado';
 
 /** Tempo dado antes do relógio para ver o resultado do turno anterior. */
-export const FOLGA = 10_000;
+export const FOLGA = 13_000;
 
 /** O que um navio vai fazer neste turno. `casa` é do próprio campo no Escudo e não tem uso no Pulso. */
 export type Mira = { acao: Acao; casa: Casa; giro?: Giro };

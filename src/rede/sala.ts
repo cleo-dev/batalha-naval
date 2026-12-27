@@ -109,7 +109,7 @@ export function guardarNome(nome: string): void {
   }
 }
 
-/** O capitão da última vez, ou um sorteado na primeira. */
+/** O símbolo da última vez, ou um sorteado na primeira. */
 export function lerRetrato(total: number): number {
   try {
     const lido = Number(localStorage.getItem(CHAVE_RETRATO) ?? NaN);
@@ -124,6 +124,6 @@ export function guardarRetrato(retrato: number): void {
   try {
     localStorage.setItem(CHAVE_RETRATO, String(retrato));
   } catch {
-    // O retrato só não será lembrado.
+    // O símbolo só não será lembrado.
   }
 }

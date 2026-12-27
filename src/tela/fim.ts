@@ -46,7 +46,7 @@ export function telaFim({ partida, rival, retrato, sair }: Contexto): Vista {
     el(
       'aside',
       { class: 'painel' },
-      el('div', { class: 'capitaes-do-fim' }, retratoDe(retrato('eu'), venci || !fim?.vencedor ? '' : 'perdeu'), retratoDe(retrato('rival'), venci ? 'perdeu' : '')),
+      el('div', { class: 'simbolos-do-fim' }, retratoDe(retrato('eu'), venci || !fim?.vencedor ? '' : 'perdeu'), retratoDe(retrato('rival'), venci ? 'perdeu' : '')),
       el('h1', {}, !fim?.vencedor ? 'Sem vencedor' : venci ? 'Vitória' : 'Derrota'),
       el('p', {}, fim ? (!fim.vencedor && fim.motivo === 'queda' ? 'Os dois lados perderam o contato por tempo demais.' : explicar(fim.motivo, venci, rival())) : ''),
       el(

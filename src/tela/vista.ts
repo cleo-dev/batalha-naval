@@ -1,5 +1,6 @@
 import type { Partida } from '../partida/partida';
 import { el } from './dom';
+import type { Enquadre } from './transicao';
 
 export type Vista = {
   raiz: HTMLElement;
@@ -9,13 +10,17 @@ export type Vista = {
   pulsar(): void;
   /** Milissegundos que ainda precisa ficar na tela, para terminar uma animação. */
   ocupada?(): number;
+  /** Onde o mapa principal está, para a tela seguinte continuar dali. */
+  enquadre?(): Enquadre;
+  /** A tela acabou de entrar: o mapa vem deste lugar até o seu. */
+  chegar?(de: Enquadre): void;
   tecla?(evento: KeyboardEvent): void;
 };
 
 export type Contexto = {
   partida: Partida;
   rival(): string;
-  /** Capitão de cada lado. */
+  /** Símbolo de cada lado. */
   retrato(quem: 'eu' | 'rival'): number;
   conectado(): boolean;
   sair(): void;
@@ -55,7 +60,7 @@ export function botaoDeAnimacao(): HTMLButtonElement {
     },
   });
   const mostrar = () => {
-    botao.textContent = animado() ? 'Animação dos tiros ligada' : 'Animação dos tiros desligada';
+    botao.textContent = animado() ? 'Animações ligadas' : 'Animações desligadas';
     marcarAnimacao();
   };
   mostrar();

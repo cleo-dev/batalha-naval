@@ -76,12 +76,14 @@
 - **T-63** Nas duas vistas, cada peça fica exatamente sobre as próprias casas.
 - **T-61, T-62** (Vitest) Conversão entre tela e casa, e busca da vaga mais próxima.
 - **T-57** Verificação automática de acessibilidade em todas as telas, no computador e no celular.
-- **T-64** Os capitães escolhidos aparecem dos dois lados e continuam após recarregar.
+- **T-64** Os símbolos escolhidos aparecem dos dois lados e continuam após recarregar.
 - **T-65** Um clique pula a animação e mostra o resultado.
 - **T-66** Segurar o dedo abre a lupa; soltar escolhe a casa do centro.
 - **T-69** Os painéis mostram o casco ferido, o ataque em uso e o que falta para cada especial, sem passar da altura da janela.
 - **T-70** No ataque os painéis saem, a tela treme no acerto e o navio atingido continua na vista certa até o tiro cair.
-- **T-71** (Vitest) Acerto sacode mais que disparo, água não sacode, e a salva mais longa cabe na folga do relógio.
+- **T-71** (Vitest) Acerto sacode mais que disparo, água não sacode, e a salva mais longa, com a passagem da câmera, cabe na folga do relógio.
+- **T-72** A câmera vai de uma baía à outra sem voltar nem saltar, e os painéis só aparecem quando ela chega.
+- **T-73** Os navios balançam sem sair da casa, e desligar as animações para tudo.
 - **T-67** Os sons saem de fato após o primeiro gesto; o mudo cala tudo e é lembrado.
 
 ## 5. Manual, antes de cada versão

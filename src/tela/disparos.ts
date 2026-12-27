@@ -8,6 +8,9 @@ import { acaso, ENTRADA, espirrar, Esquadra, explodir, fumegar, nuvem, semente, 
 import type { Ponto } from './projecao';
 import type { NomeDoSom } from './som';
 
+export const PAUSA = 1_300; // para ver onde os tiros caíram antes de a câmera sair dali
+export const DESLIZE = 1_100; // de uma baía à outra
+
 const VOO = 1_150;
 const INTERVALO = 480;
 /** Um especial grande espalha os impactos em até este tempo. */

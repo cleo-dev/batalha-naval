@@ -6,7 +6,7 @@ import { ordenar, type Efeito, type Ordem } from '../regras/salva';
 import type { Mira } from '../partida/partida';
 import { botaoDeAjuda } from './ajuda';
 import { adiantarCena } from './cena';
-import { animarSalva, cronometrar, mostrarTrajetos, sonsDaSalva, type Trajeto } from './disparos';
+import { animarSalva, cronometrar, mostrarTrajetos, sonsDaSalva, type Trajeto, DESLIZE, PAUSA } from './disparos';
 import { el } from './dom';
 import { ligarLupa } from './lupa';
 import { miniatura } from './miniatura';
@@ -15,9 +15,10 @@ import { meuQuadro, quadroInimigo } from './quadros';
 import { retratoDe } from './retratos';
 import { controleDeSom, tocar } from './som';
 import { Tabuleiro } from './tabuleiro';
+import { correr } from './transicao';
 import { alternarVista, animado, confirmarNoBotao, relogio, telaPequena, toque, vistaPlana, type Contexto, type Vista } from './vista';
 
-const PAUSA = 1_500; // para ver onde os tiros caíram antes de trocar o destaque
+const ABERTURA = 1_700; // a frota posicionada, antes da primeira vez
 
 export function descreverLance({ autor, ordens, porTempo, resultado }: LanceDe, rival: string): string {
   const quem = autor === 'eu' ? 'Você' : rival;
@@ -74,11 +75,20 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   let atrasos: Map<number, number> | undefined;
   let interromper: (() => void) | undefined;
   let calar: (() => void) | undefined;
-  let calarSino: (() => void) | undefined;
+  /** Os tiros já caíram (ou a batalha abriu), mas a câmera ainda não foi para o lado da vez. */
+  let aguardando = false;
+  /** Lado em que a próxima vez começa. */
+  let proximo: 'inimigo' | 'meu' = destaque;
+  /** A batalha acabou de começar, vinda do posicionamento. */
+  let abrindo = false;
+  /** Onde está a câmera: 0 nas nossas águas, 1 nas do rival. */
+  let camera = destaque === 'inimigo' ? 1 : 0;
+  let deslizando: 'virada' | 'consulta' | undefined;
+  let pararCamera: (() => void) | undefined;
   let fimDaSalva: ReturnType<typeof setTimeout> | undefined;
   let segundoAvisado = 0;
 
-  const inimigo = new Tabuleiro('Tabuleiro inimigo', { escolher: tocarInimigo, passar: (casa) => passar('inimigo', casa) });
+  const inimigo = new Tabuleiro('Tabuleiro inimigo', { doRival: true, escolher: tocarInimigo, passar: (casa) => passar('inimigo', casa) });
   const meu = new Tabuleiro('Seu tabuleiro', {
     passar: (casa) => passar('meu', casa),
     escolher: (casa) => {
@@ -92,7 +102,7 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   const tempo = el('strong', { class: 'tempo' });
   const recado = el('p', { class: 'recado', role: 'status' });
   const urgencia = el('p', { class: 'so-leitor', role: 'alert' });
-  const capitaes = { eu: retratoDe(retrato('eu')), rival: retratoDe(retrato('rival')) };
+  const simbolos = { eu: retratoDe(retrato('eu')), rival: retratoDe(retrato('rival')) };
   const placar = el('ul', { class: 'placar', 'aria-label': 'Frota inimiga' });
   const soltos = el('p', { class: 'soltos' });
   const registro = el('ol', { class: 'registro', 'aria-label': 'Registro da batalha' });
@@ -160,9 +170,10 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   const quem = el('p', { class: 'quem' });
   const acoes = el('div', { class: 'acoes', role: 'group', 'aria-label': 'Ação do navio' });
   const selos = el('p', { class: 'selos' });
+  const anuncio = el('p', { class: 'anuncio', 'aria-hidden': 'true' });
 
   adiantarCena();
-  const topo = el('header', { class: 'topo' }, el('div', { class: 'duelo' }, capitaes.eu, capitaes.rival), el('div', { class: 'dizeres' }, vez, recado, selos), tempo, urgencia);
+  const topo = el('header', { class: 'topo' }, el('div', { class: 'duelo' }, simbolos.eu, simbolos.rival), el('div', { class: 'dizeres' }, vez, recado, selos), tempo, urgencia);
   const raiz = el(
     'div',
     { class: 'mesa batalha' },
@@ -175,6 +186,7 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     el('div', { class: 'ferramentas' }, botaoDeAjuda(), controleDeSom()),
     ajuste,
     el('footer', { class: 'comando' }, quem, acoes, atirar),
+    anuncio,
   );
 
   ligarLupa(
@@ -189,6 +201,7 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   // Um clique fora dos botões mostra logo o resultado.
   raiz.addEventListener('pointerdown', (evento) => {
     if (Date.now() < noArAte && !(evento.target as Element).closest('button:not(.casa), input')) pular();
+    else if (aguardando) virar();
   });
 
   const semMira = () => vivosDe(partida.estado, 'eu').find((id) => !partida.miras.has(id)) ?? null;
@@ -200,8 +213,8 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
 
   function selecionar(id: NavioId): void {
     selecionado = id;
-    if (partida.minhaVez) destaque = acaoDe(id) === 'escudo' ? 'meu' : 'inimigo';
-    atualizar();
+    if (partida.minhaVez) destacar(acaoDe(id) === 'escudo' ? 'meu' : 'inimigo');
+    else atualizar();
   }
 
   function escolherAcao(acao: Acao): void {
@@ -240,15 +253,16 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   };
   /** Casas em chamas no tabuleiro em destaque, para a fumaça. As que ainda vão ser atingidas esperam o tiro. */
   function fogos() {
-    const tabuleiro = destaque === 'meu' ? meu : inimigo;
-    const { marcas } = destaque === 'meu' ? meuQuadro(partida.estado) : quadroInimigo(partida.estado);
-    return marcas.flatMap((marca, i) => (marca === 'acerto' && !(Date.now() < noArAte && atrasos?.has(i)) ? [{ casa: i, p: tabuleiro.pontoDaCasa(i) }] : []));
+    const { estado } = partida;
+    const lados = [[meu, meuQuadro(estado)], [inimigo, quadroInimigo(estado)]] as const;
+    return lados.filter(([x]) => emTela(x)).flatMap(([tabuleiro, { marcas }]) => marcas.flatMap((marca, i) => (marca === 'acerto' && !(Date.now() < noArAte && atrasos?.has(i)) ? [{ casa: i, p: tabuleiro.pontoDaCasa(i) }] : [])));
   }
+  const emTela = (tabuleiro: Tabuleiro) => !!deslizando || tabuleiro === (destaque === 'meu' ? meu : inimigo);
   const ladoDe = (tabuleiro: Tabuleiro) => tabuleiro.raiz.querySelector<HTMLElement>('.plano')!.offsetWidth / 14;
 
   /** Os tracejados da mira: um por navio com alvo, mais o do navio escolhido até o ponteiro. */
   function trajetos(): Trajeto[] {
-    if (!partida.minhaVez || destaque !== 'inimigo' || Date.now() < noArAte) return [];
+    if (!partida.minhaVez || destaque !== 'inimigo' || deslizando || aguardando || Date.now() < noArAte) return [];
     const traco = (navio: NavioId, acao: Acao, casa: Casa, giro: Giro | undefined, previa: boolean): Trajeto[] => {
       if (acao === 'pulso' || acao === 'escudo') return [];
       const informa = ['radar', 'sonar', 'satelite'].includes(acao);
@@ -321,9 +335,70 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     if (focado >= 0) acoes.querySelectorAll('button')[focado]?.focus();
   }
 
-  function destacar(qual: typeof destaque): void {
+  /** Leva a câmera de uma baía à outra. As duas ficam na mesma costa: a nossa à esquerda, a do rival à direita. */
+  function levar(qual: typeof destaque, porque: 'virada' | 'consulta'): void {
+    pararCamera?.();
+    pararCamera = deslizando = undefined;
+    meu.pousar();
+    const de = camera;
+    const ate = qual === 'inimigo' ? 1 : 0;
+    const por = (k: number) => {
+      camera = de + (ate - de) * k;
+      meu.raiz.style.transform = `translateX(${(-camera * innerWidth).toFixed(1)}px)`;
+      inimigo.raiz.style.transform = `translateX(${((1 - camera) * innerWidth).toFixed(1)}px)`;
+    };
+    const chegar = () => {
+      pararCamera = deslizando = undefined;
+      camera = ate;
+      meu.raiz.style.transform = inimigo.raiz.style.transform = '';
+    };
     destaque = qual;
+    if (de === ate || !animado() || telaPequena.matches || document.hidden) {
+      chegar();
+      atualizar();
+      return;
+    }
+    deslizando = porque;
+    pararCamera = correr((porque === 'virada' ? DESLIZE : 650) * Math.max(0.4, Math.abs(ate - de)), por, () => {
+      chegar();
+      atualizar();
+    });
     atualizar();
+  }
+
+  /** O jogador pediu um lado: vai na hora, sem esperar a cena acabar. */
+  function destacar(qual: typeof destaque): void {
+    if (Date.now() < noArAte) pular();
+    if (aguardando) {
+      aguardando = false;
+      clearTimeout(troca);
+      soarVez();
+    }
+    if (qual === destaque && !deslizando) atualizar();
+    else if (qual !== destaque) levar(qual, 'consulta');
+  }
+
+  const soarVez = (atraso = 200) => partida.minhaVez && tocar(['vez', atraso, 0.8]);
+
+  /** Passa a vez na tela: a câmera vai para o outro lado e a faixa diz de quem é. */
+  function virar(): void {
+    clearTimeout(troca);
+    aguardando = false;
+    soarVez();
+    if (animado() && !document.hidden) {
+      anuncio.textContent = partida.minhaVez ? 'Sua vez' : `Vez de ${rival()}`;
+      anuncio.dataset.de = partida.minhaVez ? 'eu' : 'rival';
+      anuncio.animate(
+        [
+          { opacity: 0, transform: `translateX(${partida.minhaVez ? 60 : -60}px)` },
+          { opacity: 1, transform: 'none', offset: 0.25 },
+          { opacity: 1, transform: 'none', offset: 0.72 },
+          { opacity: 0, transform: `translateX(${partida.minhaVez ? -60 : 60}px)` },
+        ],
+        { duration: DESLIZE + 500, easing: 'ease-out' },
+      );
+    }
+    levar(proximo, 'virada');
   }
 
   function tocarInimigo(casa: Casa): void {
@@ -355,8 +430,7 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     }
     cursor = null;
     selecionado = partida.miras.size < maximo() ? semMira() : null;
-    destaque = 'inimigo';
-    atualizar();
+    destacar('inimigo');
   }
 
   function acompanharTurno(): void {
@@ -365,14 +439,22 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     const primeiro = !turnoVisto;
     turnoVisto = estado.turno;
     segundoAvisado = 0;
-    if (estado.vez === 'eu') calarSino = tocar(['vez', Math.max(primeiro ? 300 : 0, noArAte - Date.now() + 250), 0.8]);
     cursor = null;
     escolhas = new Map();
     selecionado = estado.vez === 'eu' ? semMira() : null;
-    const proximo = estado.vez === 'eu' ? 'inimigo' : 'meu';
     clearTimeout(troca);
-    if (!estado.lances.length || !animado()) destaque = proximo;
-    else troca = setTimeout(() => destacar(proximo), Math.max(0, noArAte - Date.now()) + PAUSA);
+    aguardando = false;
+    if (estado.fase === 'fim') return;
+    proximo = estado.vez === 'eu' ? 'inimigo' : 'meu';
+    if (!animado() || (primeiro && !abrindo)) {
+      soarVez(300);
+      levar(proximo, 'virada');
+      return;
+    }
+    aguardando = true;
+    const falta = noArAte - Date.now();
+    troca = setTimeout(virar, abrindo ? ABERTURA : falta > 0 ? falta + PAUSA : 700);
+    abrindo = false;
   }
 
   function pular(): void {
@@ -382,10 +464,10 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     noArAte = Date.now();
     atrasos = undefined;
     raiz.classList.add('pulada');
-    clearTimeout(troca);
-    troca = setTimeout(() => destacar(partida.minhaVez ? 'inimigo' : 'meu'), PAUSA);
-    calarSino?.();
-    if (partida.minhaVez) calarSino = tocar(['vez', 200, 0.8]);
+    if (aguardando) {
+      clearTimeout(troca);
+      troca = setTimeout(virar, PAUSA);
+    }
     atualizar();
   }
 
@@ -403,29 +485,39 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     if (!lance || primeiraVez) return;
     const salva = cronometrar(lance.ordens, lance.resultado.efeitos);
     if (!salva.total) return;
-    calar = tocar(...sonsDaSalva(salva));
+    const meuTiro = lance.autor === 'eu';
+    const lado = meuTiro ? 'inimigo' : 'meu';
     if (!animado() || document.hidden) {
+      calar = tocar(...sonsDaSalva(salva));
       raiz.classList.add('pulada');
+      levar(lado, 'virada');
       return;
     }
 
-    const meuTiro = lance.autor === 'eu';
-    destaque = meuTiro ? 'inimigo' : 'meu';
-    ({ atrasos } = salva);
-    noArAte = Date.now() + salva.total;
+    // Se a câmera está do outro lado, ela chega antes de os navios entrarem.
+    const espera = destaque === lado && !deslizando ? 0 : DESLIZE;
+    calar = tocar(...sonsDaSalva(salva).map(([nome, quando, forca]) => [nome, quando + espera, forca] as const));
+    atrasos = new Map([...salva.atrasos].map(([casa, quando]) => [casa, quando + espera]));
+    noArAte = Date.now() + espera + salva.total;
+    if (espera) levar(lado, 'virada');
     const alvo = meuTiro ? inimigo : meu;
     if (telaPequena.matches) requestAnimationFrame(() => alvo.raiz.scrollIntoView({ block: 'center', behavior: 'smooth' })); // o botão de atirar fica longe do tabuleiro
-    interromper = animarSalva(raiz, salva, {
-      doRival: !meuTiro,
-      destino: (i) => alvo.pontoDaCasa(i),
-      casa: () => ladoDe(alvo),
-      teto: () => topo.getBoundingClientRect().bottom,
-      tremer: (x, y) => (alvo.raiz.style.translate = x || y ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : ''),
-    });
+    const comecar = () =>
+      (interromper = animarSalva(raiz, salva, {
+        doRival: !meuTiro,
+        destino: (i) => alvo.pontoDaCasa(i),
+        casa: () => ladoDe(alvo),
+        teto: () => topo.getBoundingClientRect().bottom,
+        tremer: (x, y) => (alvo.raiz.style.translate = x || y ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : ''),
+      }));
+    if (espera) {
+      const inicio = setTimeout(comecar, espera);
+      interromper = () => clearTimeout(inicio);
+    } else comecar();
     fimDaSalva = setTimeout(() => {
       atrasos = undefined;
       atualizar();
-    }, salva.total);
+    }, espera + salva.total);
   }
 
   function atualizar(): void {
@@ -442,11 +534,20 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
       tracando?.();
       tracando = mostrarTrajetos(raiz, trajetos, fogos, () => ladoDe(destaque === 'meu' ? meu : inimigo), animado);
     }
-    raiz.classList.toggle('em-cena', noAr);
+    // Até a câmera chegar ao lado da vez, a tela ainda é de quem atirou.
+    const ultimo = estado.lances.at(-1);
+    // Depois do último tiro, os painéis não voltam: a cena escurece e dá lugar ao resultado.
+    const encerrando = estado.fase === 'fim' && !noAr && Date.now() - noArAte < 3_000;
+    const emAtaque = (noAr || aguardando || encerrando) && !!ultimo;
+    const deQuem = emAtaque ? ultimo.autor : minhaVez ? 'eu' : 'rival';
+    raiz.classList.toggle('em-cena', noAr || aguardando || encerrando || deslizando === 'virada');
+    raiz.classList.toggle('deslizando', !!deslizando);
+    raiz.classList.toggle('encerrando', encerrando);
     raiz.dataset.destaque = destaque;
-    raiz.dataset.vez = minhaVez ? 'eu' : 'rival';
-    capitaes.eu.classList.toggle('espera', !minhaVez);
-    capitaes.rival.classList.toggle('espera', minhaVez);
+    raiz.dataset.vez = deQuem;
+    for (const x of [inimigo, meu]) x.raiz.classList.toggle('grande', emTela(x));
+    simbolos.eu.classList.toggle('espera', deQuem !== 'eu');
+    simbolos.rival.classList.toggle('espera', deQuem === 'eu');
     vista.textContent = plana ? 'Vista isométrica' : 'Vista plana';
     trocar.textContent = destaque === 'meu' ? 'Ver o inimigo' : 'Ver o seu';
 
@@ -456,8 +557,8 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
       const casa = mira ? casaDaMira(mira) : null;
       if (casa !== null) numero.set(casa, [numero.get(casa), NAVIOS.indexOf(id) + 1].filter(Boolean).join('·'));
     }
-    inimigo.atualizar({ ...quadroInimigo(estado), miras: numero, cursor, ativo: minhaVez, plana: plana || destaque !== 'inimigo', atrasos, area: areaEm('inimigo') });
-    meu.atualizar({ ...meuQuadro(estado), plana: plana || destaque !== 'meu', atrasos, area: areaEm('meu') });
+    inimigo.atualizar({ ...quadroInimigo(estado), miras: numero, cursor, ativo: minhaVez, plana: plana || !emTela(inimigo), atrasos, area: areaEm('inimigo') });
+    meu.atualizar({ ...meuQuadro(estado), plana: plana || !emTela(meu), atrasos, area: areaEm('meu') });
     desenharAcoes();
     selos.textContent = [
       estado.visao.escudo && `Escudo inimigo ativo: absorve mais ${estado.visao.escudo}`,
@@ -466,9 +567,10 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
       .filter(Boolean)
       .join(' · ');
 
-    vez.textContent = minhaVez ? 'Sua vez' : `Vez de ${rival()}`;
-    document.title = minhaVez ? 'Sua vez · Batalha Naval' : 'Batalha Naval';
-    const ultimo = estado.lances.at(-1);
+    vez.textContent = emAtaque
+      ? deQuem === 'eu' ? 'Seu ataque' : `Ataque de ${rival()}`
+      : aguardando ? 'Às posições' : minhaVez ? 'Sua vez' : `Vez de ${rival()}`;
+    document.title = minhaVez && !aguardando ? 'Sua vez · Batalha Naval' : 'Batalha Naval';
     recado.textContent = noAr
       ? ultimo?.autor === 'eu' ? 'Tiros no ar…' : `${rival()} atirou…`
       : ultimo
@@ -560,6 +662,14 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     raiz,
     atualizar,
     pulsar,
+    enquadre: () => (destaque === 'meu' ? meu : inimigo).enquadre(),
+    chegar: (de) => {
+      abrindo = true;
+      destaque = 'meu';
+      camera = 0;
+      atualizar();
+      meu.aproximar(de, 1_000);
+    },
     ocupada: () => Math.max(0, noArAte + (noArAte ? 900 : 0) - Date.now()),
     tecla: (evento) => {
       const id = NAVIOS[Number(evento.key) - 1];

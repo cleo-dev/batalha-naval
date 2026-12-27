@@ -18,7 +18,9 @@ import {
 import { botaoDeAjuda } from './tela/ajuda';
 import { el } from './tela/dom';
 import { escolherRetrato } from './tela/retratos';
+import { ligarMar } from './tela/mar';
 import { abrirSala } from './tela/sala';
+import { trocar } from './tela/transicao';
 
 const app = document.querySelector<HTMLElement>('#app')!;
 let fecharSala: (() => void) | undefined;
@@ -73,7 +75,8 @@ function telaDeNome(convite: string | null): void {
     el('div', { class: 'linha' }, el('button', { class: 'principal' }, convite ? 'Entrar na partida' : 'Criar partida'), botaoDeAjuda()),
   );
 
-  app.replaceChildren(
+  trocar(
+    app,
     el(
       'section',
       { class: 'painel inicio' },
@@ -86,13 +89,9 @@ function telaDeNome(convite: string | null): void {
           : 'Crie uma partida e mande o link para um amigo. Sem cadastro.',
       ),
       formulario,
-      el(
-        'p',
-        { class: 'nota' },
-        'A conexão é direta entre os dois navegadores, e um pode descobrir o endereço IP do outro. Jogue com quem você conhece.',
-      ),
     ),
   );
+  app.className = '';
 }
 
 function mostrar(): void {
@@ -107,3 +106,4 @@ function mostrar(): void {
 limparSalasVencidas();
 window.addEventListener('hashchange', mostrar);
 mostrar();
+void ligarMar(document.querySelector<HTMLElement>('.fundo')!);

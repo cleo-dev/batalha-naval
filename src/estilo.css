@@ -45,7 +45,6 @@ body {
 /* A retícula cobre só o cenário; os painéis ficam acima dela, nítidos. */
 .reticula {
   background: radial-gradient(circle, rgb(22 19 15 / 0.5) 26%, transparent 30%) 0 0 / 5px 5px;
-  mix-blend-mode: multiply;
 }
 
 main {
@@ -73,12 +72,6 @@ h1 {
 
 p {
   margin: 0 0 20px;
-}
-
-.nota {
-  margin: 24px 0 0;
-  color: var(--neve-suja);
-  font-size: 0.875rem;
 }
 
 .erro,
@@ -201,7 +194,7 @@ dd {
     padding: 24px 20px;
   }
 
-  .painel .capitaes {
+  .painel .simbolos {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -303,6 +296,25 @@ main.jogando {
   pointer-events: none;
 }
 
+/* Com o mar vivo (mar.ts), quem pinta a baía é a tela atrás da página. */
+.fundo canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+[data-mar] .baia {
+  background: none;
+}
+
+[data-mar] .baia::after {
+  display: none;
+}
+
+[data-mar]:has(main.jogando) .reticula {
+  opacity: 0.7;
+}
+
 /* A mesma retícula do fundo da página, por cima da baía do tabuleiro. */
 .baia::after {
   content: '';
@@ -331,13 +343,48 @@ main.jogando {
 }
 
 .plana .plano {
+  background: none;
+  box-shadow: 0 0 0 26px rgb(22 19 15 / 0.8);
+  transform: none;
+}
+
+/* A água da vista plana, que deriva devagar por baixo da grade. */
+.agua {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: none;
+}
+
+.plana .agua {
+  display: block;
+}
+
+.agua::before {
+  content: '';
+  position: absolute;
+  inset: -4%;
+  background: url(/arte/agua.webp) center / cover;
+  animation: derivar 9s ease-in-out infinite alternate;
+}
+
+.agua::after {
+  content: '';
+  position: absolute;
+  inset: 0;
   background:
     repeating-linear-gradient(90deg, rgb(230 220 200 / 0.3) 0 1px, transparent 1px calc(100% / 14)),
     repeating-linear-gradient(rgb(230 220 200 / 0.3) 0 1px, transparent 1px calc(100% / 14)),
-    linear-gradient(rgb(18 27 29 / 0.4) 0 0),
-    url(/arte/agua.webp) center / cover;
-  box-shadow: 0 0 0 26px rgb(22 19 15 / 0.8);
-  transform: none;
+    linear-gradient(rgb(18 27 29 / 0.4) 0 0);
+}
+
+@keyframes derivar {
+  from {
+    transform: translate(-2.4%, 1.2%);
+  }
+  to {
+    transform: translate(2.4%, -1.2%);
+  }
 }
 
 .regiao .plano.toques {
@@ -555,6 +602,38 @@ main.jogando {
   position: absolute;
   aspect-ratio: 1;
   translate: -50% -50%;
+}
+
+/* Na vista plana, `rotate` usa o mesmo eixo e a peça sairia do lugar. */
+.regiao:not(.plana) .peca {
+  transform-origin: 50% 62%;
+}
+
+/* Boiando: um balanço curto, só no desenho. A grade e o clique não se mexem. */
+.peca:is([data-estado='inteira'], [data-estado='valida'], [data-estado='revelada']) {
+  animation: boiar var(--ritmo, 4s) var(--fase, 0s) ease-in-out infinite alternate;
+}
+
+@keyframes boiar {
+  from {
+    transform: translateY(calc(var(--casa) * -0.045)) rotate(-0.7deg);
+  }
+  to {
+    transform: translateY(calc(var(--casa) * 0.045)) rotate(0.8deg);
+  }
+}
+
+.plana .peca {
+  animation-name: girar-de-leve;
+}
+
+@keyframes girar-de-leve {
+  from {
+    transform: rotate(-0.9deg);
+  }
+  to {
+    transform: rotate(0.9deg);
+  }
 }
 
 .posicionar .peca:not(.solta) {
@@ -1075,18 +1154,122 @@ button.atirar[data-vazio='true']:enabled {
   }
 }
 
+/* ---------- passagem de uma cena a outra ---------- */
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sumir {
+  to {
+    opacity: 0;
+  }
+}
+
+.entrando {
+  animation: surgir 0.6s ease-out;
+}
+
+.saindo {
+  z-index: 3;
+  pointer-events: none;
+  animation: sumir 0.45s ease-in forwards;
+}
+
+/* Do posicionamento à batalha o mapa é o mesmo: só os painéis trocam. */
+.batalha.entrando {
+  animation: none;
+}
+
+.batalha.entrando > .topo {
+  animation: descer 0.6s ease-out;
+}
+
+@keyframes descer {
+  from {
+    opacity: 0;
+    translate: 0 -40px;
+  }
+}
+
+.mesmo-mapa > .saindo .regiao {
+  visibility: hidden;
+}
+
+.anuncio {
+  position: fixed;
+  z-index: 3;
+  inset: 40% 0 auto;
+  margin: 0;
+  padding: 10px 24px 16px;
+  background: linear-gradient(90deg, transparent, rgb(22 19 15 / 0.88) 24% 76%, transparent);
+  color: var(--laranja);
+  font: 600 clamp(2.5rem, 6vw, 5rem) / 1.1 var(--rotulo);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.anuncio[data-de='rival'] {
+  color: var(--neve-suja);
+}
+
+/* O último naufrágio escurece antes do resultado, que clareia de volta. */
+.batalha::before,
+.fim::before {
+  content: '';
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  background: var(--carvao);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.batalha.encerrando::before {
+  opacity: 0.8;
+  transition: opacity 0.9s ease-in;
+}
+
+.fim.entrando::before {
+  animation: clarear 0.9s ease-out;
+}
+
+@keyframes clarear {
+  from {
+    opacity: 0.8;
+  }
+}
+
 /* ---------- combate: os painéis dão lugar aos navios ---------- */
 
 @media (min-width: 900px) {
-  .batalha > :is(.frota, .frota-inimiga, .lateral, .regiao, .comando) {
-    transition: opacity 0.3s;
+  .batalha > :is(.frota, .frota-inimiga, .lateral, .comando) {
+    transition: opacity 0.35s, translate 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
-  .em-cena > :is(.frota, .frota-inimiga, .lateral, .comando),
-  .em-cena[data-destaque='inimigo'] > .regiao:nth-of-type(2),
-  .em-cena[data-destaque='meu'] > .regiao:nth-of-type(1) {
+  .batalha > .regiao:not(.grande) {
+    animation: surgir 0.4s;
+  }
+
+  .em-cena > :is(.frota, .frota-inimiga, .lateral, .comando, .regiao:not(.grande)) {
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* Cada painel sai pelo lado em que mora. */
+  .em-cena > .frota {
+    translate: -40px 0;
+  }
+
+  .em-cena > :is(.frota-inimiga, .lateral) {
+    translate: 40px 0;
+  }
+
+  .em-cena > .comando {
+    translate: 0 40px;
   }
 }
 
@@ -1140,28 +1323,23 @@ button.atirar[data-vazio='true']:enabled {
 }
 
 /* O mapa pequeno fica à direita, sem coordenadas; o nome da casa aparece ao lado. */
-.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) :is(.plano, .pecas),
-.batalha[data-destaque='meu'] .regiao:nth-of-type(1) :is(.plano, .pecas) {
+.batalha .regiao:not(.grande) :is(.plano, .pecas) {
   translate: calc(50cqw - var(--lado) / 2 - 2px) 0;
 }
 
-.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) .plano,
-.batalha[data-destaque='meu'] .regiao:nth-of-type(1) .plano {
+.batalha .regiao:not(.grande) .plano {
   box-shadow: none;
 }
 
-.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) :is(.letras, .numeros),
-.batalha[data-destaque='meu'] .regiao:nth-of-type(1) :is(.letras, .numeros) {
+.batalha .regiao:not(.grande) :is(.letras, .numeros) {
   display: none;
 }
 
-.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) h2,
-.batalha[data-destaque='meu'] .regiao:nth-of-type(1) h2 {
+.batalha .regiao:not(.grande) h2 {
   max-width: 4em;
 }
 
-.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) .leitura,
-.batalha[data-destaque='meu'] .regiao:nth-of-type(1) .leitura {
+.batalha .regiao:not(.grande) .leitura {
   top: 60px;
   right: auto;
   left: 12px;
@@ -1178,23 +1356,20 @@ button.atirar[data-vazio='true']:enabled {
   right: 12px;
 }
 
-.batalha[data-destaque='inimigo'] .regiao:nth-of-type(1),
-.batalha[data-destaque='meu'] .regiao:nth-of-type(2) {
+.batalha .regiao.grande {
   grid-area: grande;
   z-index: 0;
   padding: 0;
   background: none;
 }
 
-.batalha[data-destaque='inimigo'] .regiao:nth-of-type(1) .moldura,
-.batalha[data-destaque='meu'] .regiao:nth-of-type(2) .moldura {
+.batalha .regiao.grande .moldura {
   --lado: min(68cqw, 122cqh);
   height: 100%;
   margin: 0;
 }
 
-.batalha[data-destaque='inimigo'] .regiao.plana:nth-of-type(1) .moldura,
-.batalha[data-destaque='meu'] .regiao.plana:nth-of-type(2) .moldura {
+.batalha .regiao.grande.plana .moldura {
   --lado: min(100cqw - 52px, 100cqh - 90px);
   height: calc(100% - 38px);
   margin-top: 38px;
@@ -1272,7 +1447,7 @@ button.atirar[data-vazio='true']:enabled {
   border-color: var(--laranja);
 }
 
-/* ---------- capitães, som, ajuda e lupa ---------- */
+/* ---------- símbolos, som, ajuda e lupa ---------- */
 
 .so-leitor {
   position: absolute;
@@ -1287,11 +1462,9 @@ button.atirar[data-vazio='true']:enabled {
   display: block;
   width: 100%;
   height: auto;
-  object-fit: cover;
-  background: var(--lama);
 }
 
-.capitaes {
+.simbolos {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
@@ -1300,18 +1473,18 @@ button.atirar[data-vazio='true']:enabled {
   border: 0;
 }
 
-.capitaes legend {
+.simbolos legend {
   padding: 0 0 6px;
   font: 500 1.0625rem/1.4 var(--rotulo);
   color: var(--neve-suja);
 }
 
-.capitaes label {
+.simbolos label {
   position: relative;
   cursor: pointer;
 }
 
-.capitaes input {
+.simbolos input {
   position: absolute;
   z-index: 1;
   inset: 0;
@@ -1323,20 +1496,20 @@ button.atirar[data-vazio='true']:enabled {
   cursor: pointer;
 }
 
-.capitaes .retrato {
+.simbolos .retrato {
   filter: brightness(0.6) saturate(0.6);
 }
 
-.capitaes label:hover .retrato {
+.simbolos label:hover .retrato {
   filter: brightness(0.85);
 }
 
-.capitaes :checked + .retrato {
+.simbolos :checked + .retrato {
   filter: none;
   outline: 3px solid var(--laranja);
 }
 
-.capitaes :focus-visible + .retrato {
+.simbolos :focus-visible + .retrato {
   outline: 3px solid var(--petroleo);
   outline-offset: 3px;
 }
@@ -1346,7 +1519,7 @@ button.atirar[data-vazio='true']:enabled {
 }
 
 .espera > .retrato {
-  width: 132px;
+  width: 88px;
   margin-bottom: 20px;
 }
 
@@ -1358,8 +1531,8 @@ button.atirar[data-vazio='true']:enabled {
 }
 
 .duelo .retrato {
-  width: 60px;
-  height: 75px;
+  width: 64px;
+  height: 64px;
   outline: 3px solid var(--laranja);
   outline-offset: -3px;
   transition: filter 0.3s;
@@ -1370,24 +1543,19 @@ button.atirar[data-vazio='true']:enabled {
   filter: brightness(0.5) saturate(0.4);
 }
 
-.capitaes-do-fim {
-  display: grid;
-  grid-template-columns: 1.6fr 1fr;
+.simbolos-do-fim {
+  display: flex;
   align-items: end;
   gap: 10px;
   margin-bottom: 20px;
 }
 
-.capitaes-do-fim:has(.perdeu:first-child) {
-  grid-template-columns: 1fr 1.6fr;
+.simbolos-do-fim .retrato {
+  width: 120px;
 }
 
-.capitaes-do-fim .retrato {
-  max-height: 24vh;
-  object-position: 50% 20%;
-}
-
-.capitaes-do-fim .perdeu {
+.simbolos-do-fim .perdeu {
+  width: 76px;
   filter: grayscale(0.85) brightness(0.55);
 }
 
@@ -1498,7 +1666,7 @@ button.atirar[data-vazio='true']:enabled {
   }
 }
 
-.pulada :is(.nova::after, .fogo, .peca) {
+.pulada :is(.nova::after, .fogo, .peca.afundando) {
   animation: none;
 }
 
@@ -1725,8 +1893,7 @@ button.atirar[data-vazio='true']:enabled {
     padding: 12px;
   }
 
-  .batalha[data-destaque='inimigo'] .regiao:nth-of-type(2),
-  .batalha[data-destaque='meu'] .regiao:nth-of-type(1) {
+  .batalha .regiao:not(.grande) {
     display: none;
   }
 
@@ -1794,7 +1961,7 @@ button.atirar[data-vazio='true']:enabled {
 
   .duelo .retrato {
     width: 44px;
-    height: 55px;
+    height: 44px;
   }
 
   .duelo .retrato.espera {
@@ -1831,10 +1998,6 @@ button.atirar[data-vazio='true']:enabled {
     max-width: none;
   }
 
-  .capitaes-do-fim .retrato {
-    max-height: 180px;
-  }
-
   .folha {
     padding: 0 18px 24px;
   }
@@ -1851,7 +2014,9 @@ button.atirar[data-vazio='true']:enabled {
 /* Quem desliga a animação no jogo não vê nada se mexer; a do sistema não conta (ver animado() em vista.ts). */
 [data-animado='nao'] {
   .fogo,
-  .peca.afundando,
+  .peca,
+  .agua::before,
+  .batalha .regiao:not(.grande),
   .tempo.urgente,
   .nova::after {
     animation: none;

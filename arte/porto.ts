@@ -194,6 +194,7 @@ export function porto(): T.Group {
     geo.rotateX(-Math.PI / 2);
     gelo.por(geo, r() < 0.3 ? '#8f8a80' : '#b3ada0', x, -0.01, z, { neve: 0.8, ferrugem: 0.12 }).rotation.y = r() * 3;
   }
+  gelo.g.name = 'gelo';
   g.add(gelo.g);
 
   // Píer quebrado na esquerda e farol na direita, para fechar a composição

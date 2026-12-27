@@ -213,6 +213,11 @@ export function telaPosicionamento({ partida, rival, conectado }: Contexto): Vis
     raiz,
     atualizar,
     pulsar,
+    enquadre: () => tabuleiro.enquadre(),
+    chegar: (de) => {
+      atualizar();
+      tabuleiro.aproximar(de, 1_200);
+    },
     tecla: (evento) => {
       if (evento.key.toLowerCase() === 'r' && !evento.ctrlKey && !evento.metaKey) rodar();
       if (evento.key === 'Escape') soltar(() => {});

@@ -2,7 +2,6 @@ import * as T from 'three';
 import { MODELOS, Obra } from './modelos';
 import { pintar } from './oleo';
 import { porto } from './porto';
-import { capitao } from './capitaes';
 import { PERFIL } from '../src/tela/perfil';
 
 export const ESCALA = 96; // pixels por casa no arquivo final
@@ -176,6 +175,20 @@ function baia(): string {
   cena.add(porto());
   const [w, h] = [2880, 1920];
   return exportar(pintar(fotografar(cena, camera(40, 'iso', 1.5), w, h), 4, { traco: 0.15, contorno: false }), w, h, 0.72);
+}
+
+/** Máscara da baía: vermelho onde se mexe (água e gelo), verde só na água, preto no que é terra firme. */
+function mar(): string {
+  const cena = new T.Scene();
+  const p = porto();
+  const cor = (c: string) => new T.MeshBasicMaterial({ color: c, toneMapped: false });
+  const [agua, gelo, terra] = [cor('#ffff00'), cor('#ff0000'), cor('#000000')];
+  for (const parte of p.children) {
+    const m = parte === p.children[0] ? agua : parte.name === 'gelo' ? gelo : terra;
+    parte.traverse((o) => { if (o instanceof T.Mesh) o.material = m; });
+  }
+  cena.add(p);
+  return exportar(fotografar(cena, camera(40, 'iso', 1.5), 2160, 1440), 1440, 960, 0.8);
 }
 
 /** Água vista de cima, para a vista plana. */
@@ -354,4 +367,4 @@ const fumaca = () =>
     }
   });
 
-Object.assign(window, { fogo, peca, baia, agua, capitao, perfil, aviao, explosao, coluna, fumaca, pronto: true });
+Object.assign(window, { fogo, peca, baia, agua, mar, perfil, aviao, explosao, coluna, fumaca, pronto: true });

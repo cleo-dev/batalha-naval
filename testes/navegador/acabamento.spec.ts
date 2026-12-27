@@ -3,6 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { casaDe, casasDa, nomeDaCasa } from '../../src/regras/pecas';
 import { atirar, casa, casasDosNavios, comecar, criar, daVez, entrar, passar, posicionando, salvo } from './apoio';
 
+// Páginas esquecidas abertas seguem animando e roubam a máquina dos testes seguintes.
+test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())).then(() => {}));
+
 const CELULAR = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true };
 
 async function semProblemas(p: Page, onde: string): Promise<void> {
@@ -36,19 +39,19 @@ for (const [nome, opcoes] of [['computador', {}], ['celular', CELULAR]] as const
   });
 }
 
-test('T-64: os capitães escolhidos aparecem dos dois lados e são lembrados', async ({ browser }) => {
+test('T-64: os símbolos escolhidos aparecem dos dois lados e são lembrados', async ({ browser }) => {
   const ana = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
   await ana.goto('./');
-  await ana.getByRole('radio', { name: 'Olho Só' }).check();
+  await ana.getByRole('radio', { name: 'Boia' }).check();
   await ana.getByLabel('Seu nome').fill('Ana');
   await ana.getByRole('button', { name: 'Criar partida' }).click();
   const bia = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
   await bia.goto(await ana.getByLabel('Link de convite').inputValue());
-  await bia.getByRole('radio', { name: 'Neblina' }).check();
+  await bia.getByRole('radio', { name: 'Sino' }).check();
   await bia.getByLabel('Seu nome').fill('Bia');
   await bia.getByRole('button', { name: 'Entrar na partida' }).click();
   for (const p of [ana, bia]) await p.getByRole('button', { name: 'Estou pronto' }).click();
-  const duelo = (p: Page) => p.locator('.duelo img').evaluateAll((x) => x.map((i) => /capitao-(\d)/.exec((i as HTMLImageElement).src)![1]));
+  const duelo = (p: Page) => p.locator('.duelo img').evaluateAll((x) => x.map((i) => (i as HTMLElement).dataset.simbolo));
   await expect.poll(() => duelo(ana)).toEqual(['4', '5']);
   await expect.poll(() => duelo(bia)).toEqual(['5', '4']);
   await ana.reload();
@@ -60,7 +63,7 @@ test('T-65: um clique pula a animação e mostra o resultado', async ({ browser 
   for (const nome of ['D7', 'E9', 'J3']) await casa(ana, 'Tabuleiro inimigo', nome).click();
   await atirar(ana);
   await expect(ana.getByRole('status')).toHaveText('Tiros no ar…');
-  await ana.getByRole('heading', { name: 'Vez de' }).click();
+  await ana.getByRole('heading', { name: 'Seu ataque' }).click();
   await expect(ana.locator('canvas.disparos')).toHaveCount(0, { timeout: 300 });
   await expect(ana.getByRole('status')).toHaveText(/D7 (água|acerto)/, { timeout: 300 });
 });
@@ -150,7 +153,7 @@ test('T-68: o tracejado aparece ao mirar e o tiro voa mesmo com as animações d
 
   // A escolha do jogo vale mais que a do sistema, que aqui pede menos movimento.
   await ana.getByRole('button', { name: 'Como jogar' }).click();
-  await ana.getByRole('button', { name: 'Animação dos tiros desligada' }).click();
+  await ana.getByRole('button', { name: 'Animações desligadas' }).click();
   await ana.getByRole('button', { name: 'Fechar' }).click();
   expect(await ana.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
   await atirar(ana);
@@ -220,4 +223,57 @@ test('T-70: no ataque, os painéis saem, a tela treme no acerto e o navio atingi
   // Depois, tudo volta ao lugar.
   expect(await bia.locator('.regiao').evaluateAll((x) => x.map((r) => (r as HTMLElement).style.translate).join(''))).toBe('');
   await expect(bia.getByRole('button', { name: /^1 Porta-Aviões/ })).toContainText('Casco 11/12');
+});
+
+test('T-72: a câmera leva de uma baía à outra sem salto, e os painéis só voltam quando ela chega', async ({ browser }) => {
+  const [ana, bia] = await comecar(browser, { reducedMotion: 'no-preference' });
+  const [alvo] = await casasDosNavios(bia);
+  await casa(ana, 'Tabuleiro inimigo', alvo!).click();
+  await ana.evaluate(() => {
+    const visto: { x: number; painel: number; titulo: string }[] = [];
+    Object.assign(window, { visto });
+    const inimigo = document.querySelector<HTMLElement>('.regiao.rival')!;
+    const olhar = () => {
+      if (inimigo.classList.contains('grande') && document.querySelector('.deslizando'))
+        visto.push({ x: new DOMMatrix(getComputedStyle(inimigo).transform).e, painel: Number(getComputedStyle(document.querySelector('.comando')!).opacity), titulo: document.querySelector('h1')!.textContent! });
+      requestAnimationFrame(olhar);
+    };
+    olhar();
+  });
+  await atirar(ana);
+  await expect(ana.getByRole('heading', { name: 'Seu ataque' })).toBeVisible();
+  await expect(ana.getByRole('heading', { name: 'Vez de' })).toBeVisible();
+  await expect(ana.locator('.em-cena')).toHaveCount(0);
+  const visto = await ana.evaluate(() => (window as unknown as { visto: { x: number; painel: number; titulo: string }[] }).visto);
+  expect(visto.length).toBeGreaterThan(5);
+  // Sempre para a direita: a baía do rival sai por lá.
+  for (const [i, v] of visto.entries()) if (i) expect(v.x).toBeGreaterThanOrEqual(visto[i - 1]!.x - 0.5);
+  expect(visto[0]!.x).toBeLessThan(200);
+  expect(Math.max(...visto.map((v) => v.painel))).toBe(0);
+  expect(visto.every((v) => v.titulo.startsWith('Vez de'))).toBe(true);
+  expect(await ana.locator('.regiao').evaluateAll((x) => x.map((r) => (r as HTMLElement).style.transform).join(''))).toBe('');
+  await expect(ana.getByRole('button', { name: 'Desistir' })).toBeVisible();
+});
+
+test('T-73: os navios boiam sem sair da casa, e desligar as animações para tudo', async ({ browser }) => {
+  const { pagina: ana, link } = await criar(browser, 'Ana', { reducedMotion: 'no-preference' });
+  await entrar(browser, link);
+  await posicionando(ana);
+  await ana.waitForTimeout(1_500); // a câmera chega ao porto
+  const topos = () => ana.locator('img.peca').evaluateAll((x) => x.map((p) => p.getBoundingClientRect().top));
+  const antes = await topos();
+  await ana.waitForTimeout(700);
+  const depois = await topos();
+  const andou = antes.map((y, i) => Math.abs(y - depois[i]!));
+  expect(Math.max(...andou)).toBeGreaterThan(0.3);
+  const lado = await ana.locator('.casa').first().evaluate((x) => (x as HTMLElement).offsetWidth);
+  expect(Math.max(...andou)).toBeLessThan(lado * 0.2);
+
+  await ana.getByRole('button', { name: 'Como jogar' }).click();
+  await ana.getByRole('button', { name: 'Animações ligadas' }).click();
+  await ana.getByRole('button', { name: 'Fechar' }).click();
+  const parados = await topos();
+  await ana.waitForTimeout(500);
+  expect(await topos()).toEqual(parados);
+  expect(await ana.evaluate(() => document.documentElement.dataset.mar)).toBeUndefined();
 });

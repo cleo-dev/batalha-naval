@@ -4,6 +4,9 @@ import { TOTAL_CASAS, type Acao } from '../../src/regras/constantes';
 import { casaDe, nomeDaCasa } from '../../src/regras/pecas';
 import { casa, casasDosNavios, comecar, daVez, passar, salvo } from './apoio';
 
+// Páginas esquecidas abertas seguem animando e roubam a máquina dos testes seguintes.
+test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())).then(() => {}));
+
 const usar = async (p: Page, navio: string, especial: RegExp, alvo?: string, tabuleiro = 'Tabuleiro inimigo') => {
   await p.getByRole('button', { name: new RegExp(`^\\d ${navio}`) }).click();
   await p.getByRole('button', { name: especial }).click();

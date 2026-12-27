@@ -67,7 +67,9 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PeerJS 1.5
 │  │  ├─ som.ts             sons de src/sons ou sintetizados, mar e volume
 │  │  ├─ lupa.ts            ampliação ao segurar o dedo
 │  │  ├─ ajuda.ts           "Como jogar", com áreas tiradas das regras
-│  │  ├─ retratos.ts        capitães
+│  │  ├─ retratos.ts        símbolos dos jogadores
+│  │  ├─ mar.ts             água em movimento atrás da página (WebGL)
+│  │  ├─ transicao.ts       câmera e fusão entre telas
 │  │  └─ sala, posicionamento, batalha, fim
 │  ├─ sons/                 gravações que substituem os sons sintetizados
 │  └─ main.ts

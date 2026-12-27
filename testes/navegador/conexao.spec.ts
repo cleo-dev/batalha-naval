@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { criar, entrar, posicionando } from './apoio';
 
+// Páginas esquecidas abertas seguem animando e roubam a máquina dos testes seguintes.
+test.afterEach(({ browser }) => Promise.all(browser.contexts().map((c) => c.close())).then(() => {}));
+
 test('T-46: um terceiro jogador é recusado e não derruba a partida', async ({ browser }) => {
   const { pagina: ana, link } = await criar(browser);
   const bia = await entrar(browser, link);

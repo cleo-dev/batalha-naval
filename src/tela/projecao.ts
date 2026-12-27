@@ -1,7 +1,7 @@
 // Do tabuleiro para a tela, em casas a partir do centro. É a mesma conta do rotateX(60deg) rotateZ(45deg) do CSS.
 
 import { LADO } from '../regras/constantes';
-import { dimensoes, type Peca } from '../regras/pecas';
+import { dimensoes, type Casa, type Peca } from '../regras/pecas';
 
 export type Ponto = { x: number; y: number };
 
@@ -9,6 +9,12 @@ export function projetar(l: number, c: number, plana: boolean): Ponto {
   const dl = l - LADO / 2;
   const dc = c - LADO / 2;
   return plana ? { x: dc, y: dl } : { x: (dc - dl) * Math.SQRT1_2, y: ((dc + dl) * Math.SQRT1_2) / 2 };
+}
+
+/** O inverso de `projetar`: em que linha e coluna, com fração, está um ponto da tela. */
+export function desprojetar({ x, y }: Ponto, plana: boolean): Casa {
+  const [dl, dc] = plana ? [y, x] : [(2 * y - x) * Math.SQRT1_2, (2 * y + x) * Math.SQRT1_2];
+  return { l: dl + LADO / 2, c: dc + LADO / 2 };
 }
 
 export function centroDaPeca(peca: Peca, plana: boolean): Ponto {

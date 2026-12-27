@@ -50,6 +50,19 @@ export function podeFicar(peca: Peca, outras: readonly Peca[]): boolean {
   return casasDa(peca).every((i) => !ocupadas.has(i));
 }
 
+/** O lugar livre mais perto de onde a peça está, a até `alcance` casas em cada direção. */
+export function vagaMaisPerto(peca: Peca, outras: readonly Peca[], alcance: number): Peca | null {
+  const distancia = (p: Casa) => (p.l - peca.l) ** 2 + (p.c - peca.c) ** 2;
+  let melhor: Peca | null = null;
+  for (let l = Math.ceil(peca.l - alcance); l <= peca.l + alcance; l++) {
+    for (let c = Math.ceil(peca.c - alcance); c <= peca.c + alcance; c++) {
+      const tentativa = { ...peca, l, c };
+      if ((!melhor || distancia(tentativa) < distancia(melhor)) && podeFicar(tentativa, outras)) melhor = tentativa;
+    }
+  }
+  return melhor;
+}
+
 export function frotaValida(frota: readonly Peca[]): boolean {
   if (frota.length !== PECAS.length || !frota.every(cabe)) return false;
   if (new Set(frota.map((p) => p.id)).size !== PECAS.length) return false;

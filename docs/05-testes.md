@@ -69,6 +69,10 @@
 - **T-54** Vista plana em tela de 360 px: mirar, ajustar na lupa e fixar.
 - **T-55** Com animação, o resultado só aparece quando o tiro cai.
 - **T-56** Os 12 especiais em uma partida real, com recarga no meio e conferência certa.
+- **T-58** Na vista isométrica, clicar em qualquer parte visível de uma peça, até no mastro, escolhe essa peça.
+- **T-59** Arrastar nas duas vistas: a peça segue o ponteiro mesmo fora da grade, gira no caminho e nunca sobrepõe outra.
+- **T-60** Escolher e clicar em casa livre move; clicar de novo na peça gira.
+- **T-61, T-62** (Vitest) Conversão entre tela e casa, e busca da vaga mais próxima.
 - **T-57** (etapa 5) Verificação automática de acessibilidade em todas as telas.
 
 ## 5. Manual, antes de cada versão

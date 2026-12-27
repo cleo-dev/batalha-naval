@@ -62,6 +62,13 @@ As fontes ficam hospedadas no próprio site. Conferir a licença de cada uma ao 
 5. **Fim:** resultado, os dois tabuleiros revelados, conferência da partida, estatísticas e "Revanche".
 6. **Como jogar:** regras resumidas e catálogo de especiais, também acessível durante a partida.
 
+### Como posicionar
+
+- Vale a peça que se vê, não a casa embaixo do ponteiro: em perspectiva, o navio cobre casas de trás.
+- Arrastar move; a peça segue o ponteiro e as casas de destino ficam em petróleo (livre) ou laranja (ocupado).
+- Solta sobre outra, ela vai para a vaga livre a até 2 casas; sem vaga, volta para onde estava.
+- Clicar escolhe; clicar de novo, `R` ou botão direito gira no lugar. Com uma peça escolhida, clicar em casa livre a leva para lá.
+
 ### Batalha no computador
 
 ```

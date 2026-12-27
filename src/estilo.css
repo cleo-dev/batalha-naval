@@ -399,6 +399,11 @@ main.jogando {
   touch-action: manipulation;
 }
 
+.posicionar .regiao {
+  user-select: none;
+}
+
+.posicionar .regiao,
 .posicionar .casa {
   touch-action: none;
 }
@@ -414,6 +419,36 @@ main.jogando {
 .casa.area,
 .ativo .casa:hover:enabled {
   background: rgb(232 119 46 / 0.4);
+}
+
+.posicionar .ativo .casa {
+  cursor: default;
+}
+
+.posicionar .ativo .casa:hover:enabled {
+  background: none;
+}
+
+.posicionar .sobre-peca .casa,
+.posicionar .sobre-peca {
+  cursor: grab;
+}
+
+.posicionar .arrastando .casa,
+.posicionar .arrastando {
+  cursor: grabbing;
+}
+
+.casa[data-lugar='livre'],
+.posicionar .ativo .casa[data-lugar='livre']:hover:enabled {
+  background: rgb(63 175 166 / 0.45);
+  box-shadow: inset 0 0 0 1px var(--petroleo);
+}
+
+.casa[data-lugar='ocupado'],
+.posicionar .ativo .casa[data-lugar='ocupado']:hover:enabled {
+  background: rgb(232 119 46 / 0.55);
+  box-shadow: inset 0 0 0 1px var(--laranja);
 }
 
 .casa:focus-visible {
@@ -516,6 +551,14 @@ main.jogando {
   position: absolute;
   aspect-ratio: 1;
   translate: -50% -50%;
+}
+
+.posicionar .peca:not(.solta) {
+  transition: left 0.14s ease-out, top 0.14s ease-out;
+}
+
+.posicionar .dica {
+  min-height: 4.5em; /* os botões não pulam quando o texto muda */
 }
 
 .peca[data-estado='valida'] {
@@ -1063,6 +1106,10 @@ main.jogando {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .posicionar .peca:not(.solta) {
+    transition: none;
+  }
+
   .nova::after {
     animation: none;
   }

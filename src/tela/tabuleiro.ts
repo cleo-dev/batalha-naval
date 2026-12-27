@@ -1,11 +1,11 @@
-import { LADO, TOTAL_CASAS } from '../regras/constantes';
+import { LADO, TOTAL_CASAS, type PecaId } from '../regras/constantes';
 import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa, type Peca } from '../regras/pecas';
 import { el } from './dom';
-import { retrato } from './navios';
-import { centroDaPeca, emOrdemDeFundo, type Ponto } from './projecao';
+import { pintadoEm, retrato } from './navios';
+import { centroDaPeca, desprojetar, emOrdemDeFundo, type Ponto } from './projecao';
 
 export type MarcaVisual = 'agua' | 'acerto' | 'afundado' | 'boia' | 'detectada' | 'livre';
-export type PecaVisual = { peca: Peca; estado: 'inteira' | 'afundada' | 'valida' | 'invalida' | 'revelada' };
+export type PecaVisual = { peca: Peca; estado: 'inteira' | 'afundada' | 'valida' | 'invalida' | 'revelada'; solta?: boolean };
 /** Quanto falta, em ms, para o tiro cair em cada casa. */
 export type Atrasos = ReadonlyMap<number, number>;
 export type Quadro = {
@@ -19,6 +19,8 @@ export type Quadro = {
   atrasos?: Atrasos;
   /** Casas da área do tiro em preparo. */
   area?: ReadonlySet<number>;
+  /** Casas que a peça escolhida ocupa ou vai ocupar. */
+  lugar?: { casas: ReadonlySet<number>; livre: boolean };
   /** Casas protegidas pelo próprio escudo. */
   escudo?: ReadonlySet<number>;
 };
@@ -115,7 +117,7 @@ export class Tabuleiro {
     if (mover) this.casas[i]!.focus();
   }
 
-  atualizar({ marcas, pecas, miras, cursor = null, ativo = false, plana = false, atrasos, area, escudo }: Quadro): void {
+  atualizar({ marcas, pecas, miras, cursor = null, ativo = false, plana = false, atrasos, area, escudo, lugar }: Quadro): void {
     this.raiz.classList.toggle('ativo', ativo);
     this.raiz.classList.toggle('plana', plana);
     const primeira = !this.marcas.length;
@@ -137,6 +139,8 @@ export class Tabuleiro {
       else delete casa.dataset.mira;
       casa.classList.toggle('cursor', cursor === i);
       casa.classList.toggle('area', !!area?.has(i));
+      if (lugar?.casas.has(i)) casa.dataset.lugar = lugar.livre ? 'livre' : 'ocupado';
+      else delete casa.dataset.lugar;
       casa.classList.toggle('escudo', !!escudo?.has(i));
       const dito = [nomeDaCasa(casaDe(i)), marca && DITOS[marca], mira && `na mira do navio ${mira}`, escudo?.has(i) && 'sob escudo'].filter(Boolean).join(', ');
       if (casa.getAttribute('aria-label') !== dito) casa.setAttribute('aria-label', dito);
@@ -147,7 +151,7 @@ export class Tabuleiro {
 
   private desenharPecas(pecas: readonly PecaVisual[], plana: boolean, atrasos?: Atrasos): void {
     const atuais = new Set<string>();
-    for (const [ordem, { peca, estado }] of emOrdemDeFundo(pecas).entries()) {
+    for (const [ordem, { peca, estado, solta }] of emOrdemDeFundo(pecas).entries()) {
       atuais.add(peca.id);
       let desenho = this.desenhadas.get(peca.id);
       const nova = !desenho;
@@ -175,8 +179,9 @@ export class Tabuleiro {
           this.trocas.set(peca.id, setTimeout(mostrar, espera));
         } else mostrar();
       } else if (!espera) alvo.dataset.estado = estado;
+      alvo.classList.toggle('solta', !!solta);
       Object.assign(alvo.style, {
-        zIndex: String(ordem),
+        zIndex: String(solta ? pecas.length : ordem), // a peça arrastada passa por cima das outras
         width: `calc(var(--casa) * ${lado})`,
         left: `calc(50% + var(--casa) * ${x})`,
         top: `calc(50% + var(--casa) * ${y})`,
@@ -188,6 +193,25 @@ export class Tabuleiro {
       desenho.remove();
       this.desenhadas.delete(id);
     }
+  }
+
+  /** A peça desenhada sob um ponto da janela, da frente para o fundo. */
+  pecaEm(x: number, y: number): PecaId | null {
+    const daFrente = [...this.desenhadas].sort(([, a], [, b]) => Number(b.style.zIndex) - Number(a.style.zIndex));
+    for (const [id, desenho] of daFrente) {
+      const q = desenho.getBoundingClientRect();
+      const u = (x - q.left) / q.width;
+      const v = (y - q.top) / q.height;
+      if (desenho.style.rotate ? pintadoEm(desenho, v, 1 - u) : pintadoEm(desenho, u, v)) return id as PecaId;
+    }
+    return null;
+  }
+
+  /** Linha e coluna, com fração, de um ponto da janela. Pode cair fora do tabuleiro. */
+  lugarEm(x: number, y: number): Casa {
+    const q = this.camada.getBoundingClientRect();
+    const casa = this.casas[0]!.offsetWidth;
+    return desprojetar({ x: (x - q.left - q.width / 2) / casa, y: (y - q.top - q.height / 2) / casa }, this.raiz.classList.contains('plana'));
   }
 
   /** Centro de uma casa, em pixels da janela. */

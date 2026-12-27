@@ -58,18 +58,19 @@ test('T-53: posiciona, gira, mira e atira só pelo teclado', async ({ browser })
   const { pagina: ana, link } = await criar(browser);
   const bia = await entrar(browser, link);
   await posicionando(ana);
-  // Leva a corveta para um canto livre, girada.
-  const antes = (await salvo(ana)).rascunho.find((p) => p.id === 'corveta')!;
+  const corveta = async () => (await salvo(ana)).rascunho.find((p) => p.id === 'corveta')!;
   const letra = (l: number) => String.fromCharCode(65 + l);
-  await casa(ana, 'Seu tabuleiro', `${letra(antes.l)}${antes.c + 1}`).focus();
-  await ana.keyboard.press('Enter');
-  await ana.keyboard.press('r');
-  await expect(ana.getByText('Corveta na mão')).toBeVisible();
-  for (let i = 0; i < 40 && (await ana.getByText('Corveta na mão').isVisible()); i++) {
-    await ana.keyboard.press(i % 13 === 12 ? 'ArrowDown' : antes.c > 6 ? 'ArrowLeft' : 'ArrowRight');
+  let antes = await corveta();
+  for (let vez = 0; vez < 5; vez++) {
+    antes = await corveta();
+    await casa(ana, 'Seu tabuleiro', `${letra(antes.l)}${antes.c + 1}`).focus();
     await ana.keyboard.press('Enter');
+    await expect(ana.getByText('Corveta: arraste')).toBeVisible();
+    await ana.keyboard.press('r');
+    if ((await corveta()).o !== antes.o) break;
+    await ana.getByRole('button', { name: 'Sortear de novo' }).press('Enter'); // cercada: tenta outra frota
   }
-  const depois = (await salvo(ana)).rascunho.find((p) => p.id === 'corveta')!;
+  const depois = await corveta();
   expect(depois.o).not.toBe(antes.o);
 
   for (const p of [ana, bia]) await p.getByRole('button', { name: 'Estou pronto' }).press('Enter');

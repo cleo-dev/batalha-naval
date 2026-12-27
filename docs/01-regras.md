@@ -27,7 +27,7 @@ Fonte da verdade das regras. O código em `src/regras/` implementa este document
 
 - **R-03 [O]** As peças começam em posições aleatórias válidas. O jogador pode mover e girar cada uma.
 - **R-04 [O]** Peças não podem se sobrepor nem sair do tabuleiro. **Podem encostar**, inclusive na diagonal.
-- **R-05 [O]** O prazo é de 90 s. Ao zerar, a disposição atual vale e o jogador fica pronto. Uma peça que esteja "na mão" volta à última posição válida.
+- **R-05 [O]** O prazo é de 90 s. Ao zerar, a disposição atual vale e o jogador fica pronto. Uma peça que esteja sendo arrastada volta à última posição válida.
 - **R-06 [A]** O botão "Pronto" fica sempre ativo. No original ele só libera após mexer em um navio.
 
 ## 3. Turno

@@ -1,24 +1,11 @@
-// "Como jogar": regras resumidas e catálogo de especiais, com os desenhos tirados das próprias regras.
+// "Como jogar": regras resumidas e catálogo de especiais.
 
-import { areaDe } from '../regras/areas';
-import { BONUS_ACERTO, BONUS_AGUA_PERTO, BONUS_ESPERA, BONUS_PRIMEIRO_ACERTO, ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, TIROS_DO_ESCUDO, type EspecialId } from '../regras/constantes';
-import { indice } from '../regras/pecas';
+import { BONUS_ACERTO, BONUS_AGUA_PERTO, BONUS_ESPERA, BONUS_PRIMEIRO_ACERTO, ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, TIROS_DO_ESCUDO } from '../regras/constantes';
 import { el } from './dom';
+import { miniatura } from './miniatura';
 import { imagemDaPeca } from './navios';
 import { controleDeSom } from './som';
 import { botaoDeAnimacao } from './vista';
-
-const CENTRO = { l: 6, c: 6 };
-
-/** Miniatura 9x9 da área que o especial cobre. */
-function desenho(id: EspecialId): HTMLElement {
-  const area = new Set(id === 'torpedo' ? [...areaDe(id, CENTRO, 'direita').slice(0, 7), ...areaDe('artilharia_pesada', { l: 6, c: 7 })] : areaDe(id, CENTRO, 'h'));
-  return el(
-    'span',
-    { class: 'miniatura', 'aria-hidden': 'true', 'data-tipo': ['radar', 'sonar', 'satelite', 'escudo'].includes(id) ? 'informa' : 'ataca' },
-    ...Array.from({ length: 81 }, (_, n) => el('i', area.has(indice({ l: 2 + Math.floor(n / 9), c: 2 + (n % 9) })) ? { class: 'cheia' } : {})),
-  );
-}
 
 const topico = (titulo: string, ...linhas: (string | HTMLElement)[]) => el('section', {}, el('h3', {}, titulo), el('ul', {}, ...linhas.map((x) => el('li', {}, x))));
 
@@ -70,7 +57,7 @@ export function abrirAjuda(): void {
               el(
                 'div',
                 { class: 'especial' },
-                id === 'pulso' ? el('span', { class: 'miniatura vazia', 'aria-hidden': 'true' }, 'vez') : desenho(id),
+                miniatura(id),
                 el('div', {}, el('strong', {}, ESPECIAIS[id].nome), el('b', {}, ` ${ESPECIAIS[id].custo}`), el('p', {}, id === 'escudo' ? `Protege 3x3 do seu campo e absorve ${TIROS_DO_ESCUDO} tiros.` : ESPECIAIS[id].resumo)),
               ),
             ),

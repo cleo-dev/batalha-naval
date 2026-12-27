@@ -38,6 +38,10 @@ export function animado(): boolean {
   }
 }
 
+/** O CSS segue a mesma escolha. */
+const marcarAnimacao = (): void => void (document.documentElement.dataset.animado = animado() ? 'sim' : 'nao');
+marcarAnimacao();
+
 export function botaoDeAnimacao(): HTMLButtonElement {
   const botao = el('button', {
     type: 'button',
@@ -50,7 +54,10 @@ export function botaoDeAnimacao(): HTMLButtonElement {
       mostrar();
     },
   });
-  const mostrar = () => (botao.textContent = animado() ? 'Animação dos tiros ligada' : 'Animação dos tiros desligada');
+  const mostrar = () => {
+    botao.textContent = animado() ? 'Animação dos tiros ligada' : 'Animação dos tiros desligada';
+    marcarAnimacao();
+  };
   mostrar();
   return botao;
 }

@@ -199,9 +199,10 @@ export class Tabuleiro {
       if (alvo.dataset.chave !== url) {
         alvo.dataset.chave = url;
         clearTimeout(this.trocas.get(peca.id));
-        // O naufrágio só aparece quando o tiro que o causou cai.
-        if (espera) {
+        // O naufrágio e a peça recém-descoberta só aparecem quando o tiro cai; até lá, o navio segue inteiro.
+        if (espera && (afundada || nova)) {
           if (nova) alvo.style.visibility = 'hidden';
+          else alvo.src = retrato(peca, false, plana).url;
           this.trocas.set(peca.id, setTimeout(mostrar, espera));
         } else mostrar();
       } else if (!espera) {

@@ -234,7 +234,7 @@ main.jogando {
 
 .mesa {
   position: relative;
-  overflow: hidden;
+  overflow: clip;
   display: grid;
   gap: 16px;
   height: 100%;
@@ -610,10 +610,484 @@ main.jogando {
 /* batalha */
 
 .batalha {
+  --lateral: clamp(268px, 19.5vw, 340px);
   grid-template:
-    'topo topo' auto 'grande pequena' minmax(168px, 1.3fr) 'grande acoes' auto 'grande lateral' minmax(96px, 1fr)
-    'barra barra' auto / minmax(0, 1fr) minmax(290px, 26vw);
-  gap: 12px 20px;
+    'topo topo topo' auto 'frota grande inimiga' auto 'frota grande pequena' minmax(84px, 1fr)
+    'frota grande lateral' minmax(0, 0.35fr) 'frota comando lateral' auto / var(--lateral) minmax(0, 1fr) var(--lateral);
+  gap: 10px 16px;
+  padding: 14px 18px;
+}
+
+/* ---------- frotas ---------- */
+
+/* O navio desenhado de cima, com as casas do casco por cima. --u é o lado de uma casa. */
+.corpo {
+  position: relative;
+  display: block;
+  width: calc(var(--u) * (var(--c) + 0.7));
+  height: calc(var(--u) * 2.1);
+}
+
+.corpo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.corpo .casas {
+  position: absolute;
+  left: calc(var(--u) * 0.35);
+  top: calc(var(--u) * (2.1 - var(--l)) / 2);
+  display: grid;
+  grid-template: repeat(var(--l), var(--u)) / repeat(var(--c), var(--u));
+}
+
+.corpo .casas i {
+  margin: 1px;
+  border: 1px solid rgb(230 220 200 / 0.5);
+}
+
+.corpo .casas .ferida {
+  background:
+    linear-gradient(45deg, transparent 42%, var(--carvao) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, var(--carvao) 42% 58%, transparent 58%),
+    var(--laranja);
+  border-color: var(--carvao);
+}
+
+.frota {
+  grid-area: frota;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 6px;
+  min-height: 0;
+}
+
+.navio {
+  --u: min(calc((var(--lateral) - 128px) / 6.9), 2.8vh);
+  display: grid;
+  grid-template: 'nome alvo' auto 'corpo saude' auto 'energia energia' auto / auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 0;
+  padding: 4px 12px;
+  background: var(--lama-escura);
+  border: 0;
+  border-left: 6px solid var(--lama);
+  text-align: left;
+  font-size: 1.125rem;
+  line-height: 1.2;
+}
+
+.navio .corpo {
+  grid-area: corpo;
+  width: calc(var(--u) * 6.7);
+}
+
+.navio .corpo img {
+  width: calc(var(--u) * (var(--c) + 0.7));
+}
+
+.navio .nome {
+  grid-area: nome;
+  white-space: nowrap;
+}
+
+.navio kbd {
+  color: var(--neve-suja);
+  font: inherit;
+}
+
+.navio .alvo {
+  grid-area: alvo;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--neve-suja);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.navio .alvo[data-mira='true'] {
+  color: #f59a5c;
+  font-weight: 600;
+}
+
+.navio .saude {
+  grid-area: saude;
+  font: 600 1rem/1.2 var(--rotulo);
+}
+
+.navio .saude[data-nivel='ferido'] {
+  color: #e9c07a;
+}
+
+.navio .saude[data-nivel='grave'] {
+  color: #f59a5c;
+}
+
+.navio[aria-pressed='true'] {
+  background: #4b3524;
+  border-color: var(--laranja);
+}
+
+.navio:hover:enabled {
+  background: var(--lama);
+}
+
+.navio[aria-pressed='true']:hover:enabled {
+  background: #4b3524;
+}
+
+.navio:disabled {
+  color: var(--papel);
+  opacity: 1;
+}
+
+.navio[data-vivo='false'] {
+  color: var(--neve-suja);
+  background: var(--carvao);
+}
+
+.navio[data-vivo='false'] :is(.corpo, .energia) {
+  opacity: 0.45;
+}
+
+.energia {
+  grid-area: energia;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--neve-suja);
+  font: 600 0.9375rem/1 var(--rotulo);
+}
+
+.energia b {
+  min-width: 2.1em;
+  font: inherit;
+  text-align: right;
+}
+
+.trilho {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  background: var(--carvao);
+}
+
+.trilho i {
+  display: block;
+  height: 100%;
+  background: var(--petroleo);
+}
+
+.trilho s {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -2px;
+  background: var(--papel);
+}
+
+.energia[data-pode='true'] b {
+  color: var(--petroleo);
+}
+
+.frota-inimiga {
+  grid-area: inimiga;
+  padding: 8px 14px 10px;
+  background: var(--lama-escura);
+}
+
+.frota-inimiga h2 {
+  margin: 0 0 4px;
+  font: 600 1.125rem/1.2 var(--rotulo);
+}
+
+.placar {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.placar li {
+  --u: 12px;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 6.7) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font: 500 1rem/1 var(--rotulo);
+}
+
+.placar b {
+  color: var(--neve-suja);
+  font-weight: 500;
+}
+
+.placar [data-vivo='false'] {
+  color: var(--neve-suja);
+  text-decoration: line-through;
+}
+
+.placar [data-vivo='false'] b {
+  color: #f59a5c;
+  font-weight: 600;
+}
+
+.soltos {
+  margin: 6px 0 0;
+  color: var(--neve-suja);
+  font: 500 1rem/1.2 var(--rotulo);
+}
+
+/* ---------- comando: o que o navio escolhido pode fazer ---------- */
+
+.comando {
+  grid-area: comando;
+  display: grid;
+  grid-template: 'quem atirar' 1.5rem 'acoes atirar' minmax(0, 1fr) / minmax(0, 1fr) clamp(120px, 11vw, 180px);
+  gap: 6px 12px;
+  height: 184px;
+  padding: 8px 12px 12px;
+  background: var(--lama-escura);
+}
+
+.quem {
+  grid-area: quem;
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--neve-suja);
+  font: 500 1.125rem/1.2 var(--rotulo);
+}
+
+.quem strong {
+  color: var(--papel);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.comando .acoes {
+  grid-area: acoes;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.comando .dica {
+  align-self: center;
+  margin: 0;
+}
+
+.acao {
+  flex: 1 1 0;
+  display: grid;
+  grid-template: 'area titulo titulo' auto 'area resumo resumo' 1fr 'situacao situacao custo' auto / 50px minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 0 0;
+  overflow: hidden;
+  background: var(--carvao);
+  border: 2px solid var(--lama);
+  text-align: left;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+.acao .miniatura {
+  grid-area: area;
+  width: 50px;
+  margin-left: 8px;
+}
+
+.acao .titulo {
+  grid-area: titulo;
+  padding: 0 8px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.acao kbd {
+  color: var(--neve-suja);
+  font: inherit;
+}
+
+.acao > b {
+  grid-area: custo;
+  align-self: stretch;
+  margin-left: -10px;
+  padding: 4px 8px;
+  background: var(--lama);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.acao .resumo {
+  grid-area: resumo;
+  padding: 0 8px 6px;
+  color: var(--neve-suja);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.acao .situacao {
+  grid-area: situacao;
+  padding: 4px 8px;
+  background: var(--lama);
+  color: var(--papel);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.acao[data-situacao='livre'] > :is(.situacao, b) {
+  background: #1d4d49;
+}
+
+.acao[data-situacao='uso'] {
+  border-color: var(--laranja);
+}
+
+.acao[data-situacao='uso'] > :is(.situacao, b) {
+  background: var(--laranja);
+  color: var(--carvao);
+}
+
+.acao[data-situacao='falta'] {
+  opacity: 1;
+}
+
+.acao[data-situacao='falta'] > :not(.situacao, b) {
+  opacity: 0.5;
+}
+
+.acao[data-situacao='falta'] > :is(.situacao, b) {
+  background: var(--lama-escura);
+  color: var(--neve-suja);
+}
+
+.comando .girar {
+  flex: 0 0 84px;
+  min-height: 0;
+  padding: 0 6px;
+  font-size: 1.0625rem;
+}
+
+.atirar {
+  grid-area: atirar;
+  height: auto;
+  min-height: 0;
+  padding: 0 10px;
+  font-size: 1.75rem;
+  line-height: 1.1;
+}
+
+.atirar:disabled {
+  background: var(--lama);
+  border-color: var(--lama);
+  color: var(--neve-suja);
+  opacity: 1;
+}
+
+button.atirar[data-vazio='true']:enabled {
+  background: transparent;
+  border-color: var(--neve-suja);
+  color: var(--papel);
+  font-size: 1.375rem;
+}
+
+.atirar[data-cheio='true'] {
+  outline: 3px solid var(--papel);
+  outline-offset: 2px;
+}
+
+.lateral {
+  grid-area: lateral;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 14px;
+  background: var(--lama-escura);
+}
+
+.lateral .registro {
+  flex: 1;
+  max-height: none;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.registro li:first-child {
+  border-top: 0;
+}
+
+.registro b {
+  color: var(--neve-suja);
+  font: 600 1rem var(--rotulo);
+}
+
+.registro [data-autor='eu'] b {
+  color: var(--petroleo);
+}
+
+.lateral button {
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 1rem;
+}
+
+.so-pequena {
+  display: none;
+}
+
+@media (min-width: 900px) and (max-height: 700px) {
+  .batalha {
+    gap: 8px 14px;
+    padding: 8px 14px;
+  }
+
+  .topo {
+    padding-block: 8px;
+  }
+
+  .comando {
+    height: 172px;
+    padding-bottom: 8px;
+  }
+}
+
+/* Janela estreita: os ataques usam também a coluna da direita, e o registro sai. */
+@media (min-width: 900px) and (max-width: 1259px) {
+  .batalha {
+    grid-template:
+      'topo topo topo' auto 'frota grande inimiga' auto 'frota grande pequena' minmax(60px, 1fr)
+      'frota grande lateral' auto 'frota comando comando' auto / var(--lateral) minmax(0, 1fr) var(--lateral);
+  }
+
+  .lateral .registro {
+    display: none;
+  }
+}
+
+/* ---------- combate: os painéis dão lugar aos navios ---------- */
+
+@media (min-width: 900px) {
+  .batalha > :is(.frota, .frota-inimiga, .lateral, .regiao, .comando) {
+    transition: opacity 0.3s;
+  }
+
+  .em-cena > :is(.frota, .frota-inimiga, .lateral, .comando),
+  .em-cena[data-destaque='inimigo'] > .regiao:nth-of-type(2),
+  .em-cena[data-destaque='meu'] > .regiao:nth-of-type(1) {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 .topo {
@@ -647,27 +1121,7 @@ main.jogando {
   line-height: 1.5;
 }
 
-.placar {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  gap: 6px 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.placar img {
-  display: block;
-  height: 18px;
-  object-fit: cover;
-}
-
-.placar li[data-vivo='false'] {
-  opacity: 0.6;
-  background: linear-gradient(var(--laranja), var(--laranja)) center / 100% 2px no-repeat;
-}
-
-.batalha > :is(.topo, .acoes, .lateral, .barra) {
+.batalha > :is(.topo, .frota, .frota-inimiga, .lateral, .comando) {
   position: relative;
   z-index: 2;
 }
@@ -680,7 +1134,7 @@ main.jogando {
 }
 
 .batalha .regiao .moldura {
-  --lado: min(100cqw - 4px, 100cqh - 4px);
+  --lado: min(100cqw - 84px, 100cqh - 4px);
   height: 100%;
   margin: 0;
 }
@@ -701,9 +1155,14 @@ main.jogando {
   display: none;
 }
 
+.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) h2,
+.batalha[data-destaque='meu'] .regiao:nth-of-type(1) h2 {
+  max-width: 4em;
+}
+
 .batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) .leitura,
 .batalha[data-destaque='meu'] .regiao:nth-of-type(1) .leitura {
-  top: 40px;
+  top: 60px;
   right: auto;
   left: 12px;
 }
@@ -746,7 +1205,7 @@ main.jogando {
   position: fixed;
   z-index: 3;
   left: 50%;
-  bottom: 128px;
+  bottom: 190px;
   translate: -50% 0;
   padding: 8px 18px;
   background: var(--laranja);
@@ -759,50 +1218,6 @@ main.jogando {
   display: none;
 }
 
-.batalha > .acoes {
-  grid-area: acoes;
-  margin: 0;
-  display: grid;
-  gap: 4px;
-  padding: 8px 10px;
-  background: var(--lama-escura);
-}
-
-.batalha > .acoes p {
-  margin: 2px 4px;
-  font-size: 0.8125rem;
-  line-height: 1.45;
-}
-
-.batalha > .acoes button {
-  min-height: 36px;
-  padding: 0 10px;
-  border-width: 2px;
-  border-color: var(--lama);
-  font-size: 1.0625rem;
-}
-
-.acao {
-  display: grid;
-  grid-template-columns: 1.2em 1fr auto;
-  align-items: center;
-  text-align: left;
-}
-
-.acao kbd {
-  color: var(--neve-suja);
-  font: inherit;
-}
-
-.acao b {
-  color: var(--petroleo);
-  font: inherit;
-}
-
-.batalha > .acoes .acao[aria-pressed='true'] {
-  border-color: var(--laranja);
-}
-
 .selos {
   margin: 0;
   color: var(--petroleo);
@@ -811,160 +1226,6 @@ main.jogando {
 
 .selos:empty {
   display: none;
-}
-
-.energia {
-  grid-area: energia;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--neve-suja);
-  font: 600 0.875rem/1 var(--rotulo);
-}
-
-.energia b {
-  min-width: 2.2em;
-  font: inherit;
-  text-align: right;
-}
-
-.trilho {
-  flex: 1;
-  height: 6px;
-  background: var(--carvao);
-}
-
-.trilho i {
-  display: block;
-  height: 100%;
-  background: var(--petroleo);
-}
-
-.energia[data-pode='true'] b {
-  color: var(--petroleo);
-}
-
-.lateral {
-  grid-area: lateral;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  padding: 12px 16px;
-  background: var(--lama-escura);
-}
-
-.lateral .registro {
-  flex: 1;
-  max-height: none;
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.registro li:first-child {
-  border-top: 0;
-}
-
-.registro b {
-  color: var(--neve-suja);
-  font: 600 1rem var(--rotulo);
-}
-
-.registro [data-autor='eu'] b {
-  color: var(--petroleo);
-}
-
-.lateral button {
-  min-height: 44px;
-  padding: 0 14px;
-  font-size: 1rem;
-}
-
-.so-pequena {
-  display: none;
-}
-
-.barra {
-  grid-area: barra;
-  display: flex;
-  gap: 12px;
-}
-
-.navios {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.navio {
-  display: grid;
-  grid-template: 'nome alvo' auto 'imagem imagem' 34px 'casco casco' auto 'energia energia' auto / 1fr auto;
-  align-items: center;
-  gap: 4px 8px;
-  height: 100%;
-  padding: 8px 12px;
-  background: var(--lama-escura);
-  border: 2px solid var(--lama);
-  text-align: left;
-  font-size: 1rem;
-}
-
-.navio[aria-pressed='true'] {
-  border-color: var(--laranja);
-}
-
-.barra button:disabled {
-  opacity: 1;
-  color: #8f877a;
-}
-
-.barra .atirar:disabled {
-  background: var(--lama-escura);
-  border-color: var(--lama);
-}
-
-.navio[data-vivo='false'] img {
-  opacity: 0.5;
-}
-
-.navio .nome {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.navio kbd {
-  color: var(--neve-suja);
-  font: inherit;
-}
-
-.navio img {
-  grid-area: imagem;
-  height: 34px;
-  object-fit: cover;
-}
-
-.navio .casco {
-  grid-area: casco;
-  color: var(--neve-suja);
-  font: 600 0.9375rem/1.2 var(--rotulo);
-}
-
-.navio .alvo {
-  overflow: hidden;
-  white-space: nowrap;
-  color: var(--neve-suja);
-  font-weight: 500;
-}
-
-.navio .alvo[data-mira='true'] {
-  color: var(--laranja);
-}
-
-.atirar {
-  width: 190px;
-  height: auto;
-  font-size: 1.625rem;
 }
 
 .ajuste {
@@ -1438,13 +1699,6 @@ main.jogando {
   text-align: center;
 }
 
-@media (max-width: 1500px) and (min-width: 900px) {
-  .navio .alvo {
-    grid-area: casco;
-    justify-self: end;
-  }
-}
-
 @media (max-width: 899px) {
   .palco {
     height: auto;
@@ -1467,7 +1721,8 @@ main.jogando {
   }
 
   .batalha {
-    grid-template: 'topo' auto 'grande' auto 'acoes' auto 'barra' auto 'lateral' auto 'ferramentas' auto / minmax(0, 1fr);
+    grid-template: 'topo' auto 'grande' auto 'comando' auto 'frota' auto 'inimiga' auto 'lateral' auto 'ferramentas' auto / minmax(0, 1fr);
+    padding: 12px;
   }
 
   .batalha[data-destaque='inimigo'] .regiao:nth-of-type(2),
@@ -1475,12 +1730,35 @@ main.jogando {
     display: none;
   }
 
-  .batalha > .acoes button {
+  .comando {
+    grid-template: 'quem' auto 'acoes' auto 'atirar' 60px / minmax(0, 1fr);
+    height: auto;
+  }
+
+  .quem {
+    white-space: normal;
+  }
+
+  .comando .acoes {
+    flex-direction: column;
+  }
+
+  .acao {
+    flex: none;
+  }
+
+  .comando .girar {
+    flex: none;
     min-height: 46px;
   }
 
-  .acao kbd {
-    visibility: hidden;
+  .frota {
+    --lateral: 300px;
+    grid-auto-rows: 92px;
+  }
+
+  :is(.acao, .navio) kbd {
+    display: none;
   }
 
   .batalha::after {
@@ -1532,11 +1810,6 @@ main.jogando {
     order: 3;
   }
 
-  .topo > .placar {
-    order: 4;
-    flex-basis: 100%;
-  }
-
   .batalha > .topo {
     padding-right: 14px;
   }
@@ -1570,49 +1843,22 @@ main.jogando {
     display: block;
   }
 
-  .barra {
-    flex-direction: column;
-  }
-
-  .navios {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .navio {
-    grid-template: 'nome' auto 'imagem' 30px 'casco' auto 'energia' auto 'alvo' auto / minmax(0, 1fr);
-    padding: 6px 8px;
-  }
-
-  .navio kbd {
-    display: none;
-  }
-
-  .atirar {
-    width: 100%;
-    min-height: 60px;
-  }
-
   .lateral .registro {
     max-height: 220px;
   }
 }
 
-/* O tiro no ar continua, porque informa; o que é só enfeite para. */
-@media (prefers-reduced-motion: reduce) {
-  .fogo {
-    animation: aparecer 0.01s var(--atraso, 0ms) backwards;
-  }
-
+/* Quem desliga a animação no jogo não vê nada se mexer; a do sistema não conta (ver animado() em vista.ts). */
+[data-animado='nao'] {
+  .fogo,
   .peca.afundando,
-  .tempo.urgente {
+  .tempo.urgente,
+  .nova::after {
     animation: none;
   }
 
-  .nova::after {
-    animation-duration: 0.01s;
-  }
-
-  .posicionar .peca:not(.solta) {
+  .posicionar .peca:not(.solta),
+  .batalha > * {
     transition: none;
   }
 }

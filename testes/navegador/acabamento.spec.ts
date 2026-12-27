@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { atirar, casa, comecar, criar, daVez, entrar, passar, posicionando } from './apoio';
+import { casaDe, casasDa, nomeDaCasa } from '../../src/regras/pecas';
+import { atirar, casa, casasDosNavios, comecar, criar, daVez, entrar, passar, posicionando, salvo } from './apoio';
 
 const CELULAR = { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true };
 
@@ -156,4 +157,67 @@ test('T-68: o tracejado aparece ao mirar e o tiro voa mesmo com as animações d
   await expect(ana.locator('canvas.disparos')).toBeVisible();
   await expect(ana.getByRole('status')).toHaveText('Tiros no ar…');
   await expect(ana.getByRole('status')).toHaveText(/F6 (água|acerto)/);
+});
+
+test('T-69: os painéis mostram o casco ferido, o ataque em uso e o que falta para cada especial', async ({ browser }) => {
+  const [ana, bia] = await comecar(browser);
+  const cruzador = ana.getByRole('button', { name: /^2 Cruzador/ });
+  await cruzador.click();
+  await expect(cruzador).toContainText('Casco 5/5');
+  await expect(ana.getByRole('button', { name: /Tiro comum/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(ana.getByRole('button', { name: /Tiro comum/ })).toContainText('Em uso');
+  await expect(ana.getByRole('button', { name: /Artilharia 50/ })).toContainText('Falta 50 de energia');
+  await casa(ana, 'Tabuleiro inimigo', 'D7').click();
+  await expect(cruzador).toContainText('D7');
+  await atirar(ana);
+
+  await daVez(bia);
+  const doCruzador = (await salvo(ana)).segredos[0]!.frota.find((p) => p.id === 'cruzador')!;
+  for (const i of casasDa(doCruzador).slice(0, 2)) await casa(bia, 'Tabuleiro inimigo', nomeDaCasa(casaDe(i))).click();
+  await atirar(bia);
+  await daVez(ana);
+  await expect(cruzador).toContainText('Casco 3/5');
+  await expect(cruzador.locator('.ferida')).toHaveCount(2);
+  await expect(bia.getByText('2 acertos em navios que ainda flutuam.')).toBeVisible();
+  await cruzador.click();
+  await expect(ana.getByRole('button', { name: /Artilharia 50/ })).toContainText('Disponível');
+  // Nada passa da altura da janela, nem em notebook pequeno.
+  for (const viewport of [{ width: 1366, height: 650 }, { width: 1024, height: 700 }, { width: 1920, height: 950 }]) {
+    await ana.setViewportSize(viewport);
+    for (const alvo of [ana.getByRole('button', { name: /^6 Corveta/ }), ana.getByRole('button', { name: 'Atirar' }).or(ana.getByRole('button', { name: 'Passar a vez' })), ana.getByRole('button', { name: 'Desistir' })]) {
+      const q = (await alvo.boundingBox())!;
+      expect(q.y + q.height, `${viewport.width}x${viewport.height}`).toBeLessThanOrEqual(viewport.height);
+    }
+  }
+});
+
+test('T-70: no ataque, os painéis saem, a tela treme no acerto e o navio atingido continua na vista certa', async ({ browser }) => {
+  const [ana, bia] = await comecar(browser, { reducedMotion: 'no-preference' });
+  const [alvo] = await casasDosNavios(bia);
+  await casa(ana, 'Tabuleiro inimigo', alvo!).click();
+  await bia.evaluate(() => {
+    const visto = { tremeu: 0, planos: 0, apagou: false };
+    Object.assign(window, { visto });
+    const olhar = () => {
+      const mesa = document.querySelector('.em-cena');
+      if (mesa) {
+        const regiao = mesa.querySelector<HTMLElement>('.regiao:nth-of-type(2)')!;
+        visto.tremeu = Math.max(visto.tremeu, ...regiao.style.translate.split(' ').map((x) => Math.abs(parseFloat(x)) || 0));
+        visto.planos += [...regiao.querySelectorAll('img.peca')].filter((x) => /topo/.test((x as HTMLImageElement).src)).length;
+        visto.apagou ||= getComputedStyle(mesa.querySelector('.frota')!).opacity === '0';
+      }
+      requestAnimationFrame(olhar);
+    };
+    olhar();
+  });
+  await atirar(ana);
+  await expect(bia.locator('.em-cena')).toHaveCount(1);
+  await expect(bia.locator('.em-cena')).toHaveCount(0);
+  const { tremeu, planos, apagou } = await bia.evaluate(() => (window as unknown as { visto: { tremeu: number; planos: number; apagou: boolean } }).visto);
+  expect(tremeu).toBeGreaterThan(0); // a força está no T-71: aqui, com a máquina ocupada, faltam quadros
+  expect(planos).toBe(0);
+  expect(apagou).toBe(true);
+  // Depois, tudo volta ao lugar.
+  expect(await bia.locator('.regiao').evaluateAll((x) => x.map((r) => (r as HTMLElement).style.translate).join(''))).toBe('');
+  await expect(bia.getByRole('button', { name: /^1 Porta-Aviões/ })).toContainText('Casco 11/12');
 });

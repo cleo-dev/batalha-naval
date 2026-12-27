@@ -90,6 +90,7 @@ test('T-53: posiciona, gira, mira e atira só pelo teclado', async ({ browser })
 
 test('T-54: no celular, toca, ajusta com as setas, fixa e atira', async ({ browser }) => {
   const [ana, bia] = await comecar(browser, { viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+  expect((await ana.getByRole('button', { name: /Tiro comum/ }).boundingBox())!.height).toBeGreaterThan(60);
   await casa(ana, 'Tabuleiro inimigo', 'D7').tap();
   await ana.getByRole('button', { name: 'Direita' }).tap();
   await ana.getByRole('button', { name: 'Fixar D8' }).tap();

@@ -123,7 +123,7 @@ Campos opcionais de cada efeito:
 ## 6. Relógio
 
 - O jogador da vez controla o próprio prazo, guardado como **horário final**, não como contagem. Aba em segundo plano ou página recarregada não dá tempo extra.
-- Cada turno tem 5 s de folga antes dos 60, para ver onde os tiros caíram.
+- Cada turno tem 10 s de folga antes dos 60, para a cena de combate terminar.
 - Ao zerar, o navegador envia `ataque` com `porTempo: true` e as ordens já miradas. Sem nenhuma, `ordens` vai vazio e a vez passa (R-11).
 - O rival mostra o tempo estimado. Se nada chegar em 75 s, exibe "aguardando rival"; só trata como queda se o `sinal` também parar.
 

@@ -1,8 +1,9 @@
 import * as T from 'three';
-import { MODELOS } from './modelos';
+import { MODELOS, Obra } from './modelos';
 import { pintar } from './oleo';
 import { porto } from './porto';
 import { capitao } from './capitaes';
+import { PERFIL } from '../src/tela/perfil';
 
 export const ESCALA = 96; // pixels por casa no arquivo final
 const FOLGA_ISO = 1.7;
@@ -219,4 +220,138 @@ function fogo(): string {
   return exportar(pintar(c.getImageData(0, 0, w, h), 4, { traco: 0.2, contorno: false }), 150, 210, 0.85);
 }
 
-Object.assign(window, { fogo, peca, baia, agua, capitao, pronto: true });
+/** Navio de lado, com a proa para a direita, para a cena de combate. */
+function perfil(id: string): string {
+  const { L } = MODELOS[id]!;
+  const cena = new T.Scene();
+  luzes(cena, L);
+  const { grupo } = montar(id, false);
+  cena.add(grupo);
+  const { giro, altura, acima, abaixo, folga, escala } = PERFIL;
+  const largura = L + folga;
+  const cam = new T.OrthographicCamera(-largura / 2, largura / 2, acima, -abaixo, 0.1, 200);
+  cam.position.set(60 * Math.sin(giro) * Math.cos(altura), 60 * Math.sin(altura), 60 * Math.cos(giro) * Math.cos(altura));
+  cam.lookAt(0, 0, 0);
+  const [w, h] = [Math.round(largura * escala), Math.round((acima + abaixo) * escala)];
+  return exportar(pintar(fotografar(cena, cam, Math.round(w * 1.6), Math.round(h * 1.6)), 3, { traco: 0.13, luz: 1.08 }), w, h, 0.86);
+}
+
+/** Avião visto de cima, com o nariz para a direita. */
+function aviao(): string {
+  const cena = new T.Scene();
+  luzes(cena, 2);
+  const obra = new Obra();
+  obra.aviao(0, 0, 0, 0, '#6d8a86');
+  cena.add(obra.g);
+  return exportar(pintar(fotografar(cena, camera(0.5, 'topo'), 320, 320), 3, { traco: 0.13, luz: 1.15 }), 160, 160, 0.88);
+}
+
+type Pincel = { bola(x: number, y: number, raio: number, cor: string, alfa: number): void; acaso(): number };
+
+/** Folha de quadros pintados: a explosão, a coluna de água e as nuvens de fumaça. */
+function folha(quadros: number, colunas: number, lado: number, raio: number, desenhar: (p: Pincel, t: number, n: number) => void): string {
+  const grande = lado * 1.5;
+  const linhas = Math.ceil(quadros / colunas);
+  const tudo = document.createElement('canvas');
+  [tudo.width, tudo.height] = [grande * colunas, grande * linhas];
+  for (let n = 0; n < quadros; n++) {
+    const tela = document.createElement('canvas');
+    tela.width = tela.height = grande;
+    const c = tela.getContext('2d')!;
+    c.scale(grande, grande);
+    let s = 71;
+    const acaso = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const bola: Pincel['bola'] = (x, y, r, cor, alfa) => {
+      if (r <= 0 || alfa <= 0) return;
+      const g = c.createRadialGradient(x - r * 0.2, y - r * 0.25, r * 0.1, x, y, r);
+      g.addColorStop(0, cor);
+      g.addColorStop(0.5, cor);
+      g.addColorStop(1, 'transparent');
+      c.globalAlpha = Math.min(1, alfa);
+      c.fillStyle = g;
+      c.fillRect(x - r, y - r, r * 2, r * 2);
+    };
+    desenhar({ bola, acaso }, n / (quadros - 1), n);
+    const img = pintar(c.getImageData(0, 0, grande, grande), raio, { traco: 0.22, contorno: false });
+    tudo.getContext('2d')!.putImageData(img, (n % colunas) * grande, Math.floor(n / colunas) * grande);
+  }
+  return exportar(tudo.getContext('2d')!.getImageData(0, 0, tudo.width, tudo.height), lado * colunas, lado * linhas, 0.82);
+}
+
+const BRASA = [[255, 246, 214], [255, 214, 120], [247, 146, 48], [214, 84, 24], [120, 44, 18], [44, 32, 27]] as const;
+function brasa(idade: number): string {
+  const k = Math.min(4.999, Math.max(0, idade) * 5);
+  const [a, b] = [BRASA[Math.floor(k)]!, BRASA[Math.floor(k) + 1]!];
+  return `rgb(${a.map((v, i) => Math.round(v + (b[i]! - v) * (k % 1))).join(',')})`;
+}
+
+/** O chão da explosão fica a 78% da altura do quadro. */
+const explosao = () =>
+  folha(20, 5, 224, 3, ({ bola, acaso }, t) => {
+    const abre = 1 - (1 - t) ** 3.2;
+    // Fumaça que sobe e abre por trás do fogo.
+    for (let n = 0; n < 130; n++) {
+      const giro = Math.PI * (1 + acaso());
+      const longe = Math.sqrt(acaso()) * 0.31 * abre;
+      const cinza = 26 + acaso() * 40 + t * 46 - Math.sin(giro) * 16;
+      const [x, y] = [0.5 + Math.cos(giro) * longe * 1.1, 0.72 + Math.sin(giro) * longe * 1.35 - t * 0.17];
+      bola(x, y, (0.03 + acaso() * 0.07) * (0.6 + abre), `rgb(${cinza + 7},${cinza},${cinza - 7})`, t < 0.04 ? 0 : 0.62 * (1 - t) ** 0.75);
+    }
+    // Línguas de fogo: nascem brancas no meio e escurecem de fora para dentro.
+    const fogos = Array.from({ length: 170 }, () => {
+      const giro = Math.PI * (0.96 + acaso() * 1.08);
+      const longe = acaso() ** 0.7;
+      const lingua = 0.72 + 0.28 * Math.sin(giro * 7 + 1.3);
+      return { x: 0.5 + Math.cos(giro) * longe * 0.29 * abre * lingua, y: 0.74 + Math.sin(giro) * longe * 0.4 * abre * lingua - t * 0.06, r: (0.022 + acaso() * 0.05) * (0.75 + abre * 0.6), idade: t * 1.45 + longe * 0.34 + acaso() * 0.14 };
+    }).sort((a, b) => b.idade - a.idade);
+    for (const f of fogos) bola(f.x, f.y, f.r * (1.15 - t * 0.5), brasa(f.idade), f.idade > 1.04 ? 0 : 0.95);
+    if (t < 0.22) bola(0.5, 0.7, 0.2 * (1 - t * 2), '#fff6dc', 1 - t * 3.5);
+    // Estilhaços em arco, com rastro.
+    for (let n = 0; n < 20; n++) {
+      const [vx, vy] = [(acaso() - 0.5) * 1.25, -0.6 - acaso() * 0.85];
+      for (let k = 0; k < 4; k++) {
+        const q = Math.max(0, t - k * 0.018);
+        const [x, y] = [0.5 + vx * q, 0.72 + vy * q + 1.5 * q * q];
+        if (y < 0.86 && t > 0.03) bola(x, y, 0.013 * (1 - k * 0.2), t < 0.45 ? '#ffb75e' : '#2a211b', (1 - t) * (1 - k * 0.2));
+      }
+    }
+  });
+
+/** O pé da coluna fica a 82% da altura do quadro. */
+const coluna = () =>
+  folha(12, 4, 192, 2, ({ bola, acaso }, t) => {
+    const cores = ['#eee6d4', '#d3d6cc', '#a9b8b3', '#7f9496'];
+    const solto = (1 - t) ** 0.6;
+    // Névoa por trás, jato no meio e gotas que caem para os lados.
+    for (let n = 0; n < 70; n++) {
+      const k = acaso();
+      const altura = Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62) * 0.62 * k;
+      bola(0.5 + (acaso() - 0.5) * (0.1 + 0.2 * (1 - k) + t * 0.12), 0.83 - altura + t * t * 0.14, 0.045 + 0.03 * (1 - k), cores[2 + (n % 2)]!, 0.3 * solto);
+    }
+    for (let n = 0; n < 420; n++) {
+      const forca = acaso() ** 0.8;
+      const [vx, vy] = [(acaso() + acaso() - 1) * 0.5 * (1.3 - forca), -(0.35 + forca * 1.95)];
+      const [x, y] = [0.5 + vx * t * 1.25, 0.83 + vy * t * 0.95 + 1.9 * t * t];
+      const r = 0.006 + acaso() * 0.012;
+      if (y < 0.85) for (let k = 0; k < 3; k++) bola(x - vx * k * 0.012, y - vy * k * 0.014, r * (1 - k * 0.2), cores[n % 4]!, solto * (1 - k * 0.25));
+    }
+    for (let n = 0; n < 150; n++) {
+      const giro = acaso() * Math.PI * 2;
+      const longe = 0.03 + (0.24 + acaso() * 0.12) * t ** 0.7;
+      bola(0.5 + Math.cos(giro) * longe, 0.84 + Math.sin(giro) * longe * 0.3, 0.01 + acaso() * 0.014, cores[n % 3]!, 0.75 * (1 - t));
+    }
+  });
+
+/** Quatro nuvens escuras (incêndio) e quatro claras (pólvora). */
+const fumaca = () =>
+  folha(8, 4, 128, 3, ({ bola, acaso }, _t, n) => {
+    for (let k = 0; k < n * 40; k++) acaso(); // cada nuvem com outra forma
+    for (let k = 0; k < 30; k++) {
+      const giro = acaso() * Math.PI * 2;
+      const longe = Math.sqrt(acaso()) * 0.27;
+      const tom = (n < 4 ? 38 : 142) + acaso() * 42 - Math.sin(giro) * 22;
+      bola(0.5 + Math.cos(giro) * longe, 0.5 + Math.sin(giro) * longe * 0.85, 0.08 + acaso() * 0.09, `rgb(${tom + 8},${tom + 1},${tom - 8})`, 0.6);
+    }
+  });
+
+Object.assign(window, { fogo, peca, baia, agua, capitao, perfil, aviao, explosao, coluna, fumaca, pronto: true });

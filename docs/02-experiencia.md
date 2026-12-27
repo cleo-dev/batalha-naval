@@ -72,24 +72,28 @@ As fontes ficam hospedadas no próprio site. Conferir a licença de cada uma ao 
 ### Batalha no computador
 
 ```
-+--------------------------------------------------------------+
-| Retrato rival   Placar rival (6)      TURNO 7 · SUA VEZ  0:42 |
-+------------------------------------------+-------------------+
-|                                          |  SEU TABULEIRO    |
-|          TABULEIRO INIMIGO               |  (reduzido)       |
-|          (isométrico, grande)            +-------------------+
-|                                          |  REGISTRO         |
-|                                          |  "D7: acerto"     |
-+------------------------------------------+-------------------+
-| [6 navios: retrato, casco, energia]  | especiais |  ATIRAR 4/6|
-+--------------------------------------------------------------+
++---------------------------------------------------------------------+
+| Retratos      SUA VEZ · resultado da última salva             0:42  |
++----------------+----------------------------------+-----------------+
+| 1 Porta-Aviões |                                  | FROTA INIMIGA   |
+|   casco 10/12  |        TABULEIRO INIMIGO         | na água/afundado|
+|   energia 450  |        (isométrico, grande)      +-----------------+
+| 2 Cruzador     |                                  | SEU TABULEIRO   |
+|   ...          +----------------------------------+-----------------+
+| 6 Corveta      | Atacando com CRUZADOR            | REGISTRO        |
+|                | [Tiro][Artilharia][Pesada] ATIRAR| Vista · Desistir|
++----------------+----------------------------------+-----------------+
 ```
+
+- **Sua frota, à esquerda:** cada navio aparece desenhado com as casas do casco por cima; casa atingida vira um X laranja. Os riscos na barra de energia marcam o custo dos especiais. No canto fica o alvo escolhido.
+- **Ataques, embaixo:** só os do navio escolhido, com o desenho da área, o que fazem e o custo. A tarja diz a situação: laranja "Em uso", petróleo "Disponível" ou "Falta 120 de energia".
+- **Frota inimiga, à direita:** quem afundou e quantos acertos estão em navios que ainda flutuam. Nunca diz qual navio foi atingido.
 
 No turno do rival, os tabuleiros trocam de destaque: o seu cresce, para você ver onde os tiros caem.
 
 ### Como mirar
 
-1. Escolher o navio na barra inferior ou no próprio tabuleiro.
+1. Escolher o navio no painel da esquerda ou no próprio tabuleiro.
 2. Escolher a ação. O padrão é "Ataque padrão".
 3. Passar o cursor: a área aparece antes de confirmar, com o contorno exato.
 4. Clicar para fixar. O próximo navio sem alvo é selecionado sozinho.
@@ -128,10 +132,12 @@ Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x1
 
 ## 8. Animação e som
 
-- A salva é mostrada em sequência, na ordem da R-12, em cerca de 6 s no total. Um clique pula.
-- Tiro: arco, impacto e marca em forma de pincelada. Navio afundado: a tinta "escorre" e vira destroços.
+- **Cena de combate:** ao atirar, os painéis somem e os navios que atacam entram grandes pela lateral, os seus pela esquerda e os do rival pela direita. Mostra só o tipo do navio, que a regra já torna público, nunca a posição.
+- A salva sai em sequência, na ordem da R-12: de 3 a 9 s, conforme o número de tiros. Um clique pula.
+- Cada navio ataca do seu jeito: canhão com clarão, fumaça e coice; aviões do Porta-Aviões; foguetes com rastro da Fragata e do Submarino; ondas de radar e sonar.
+- Acerto explode, sacode a tela e clareia de leve (no máximo um clarão por tiro). Naufrágio explode casa por casa e sacode mais. Água levanta uma coluna. Navio em chamas continua soltando fumaça.
 - Ao mirar, um tracejado liga cada navio ao alvo, com os traços correndo no sentido do tiro. No ar, o caminho que falta aparece fraco, o percorrido fica forte, e o alvo e a área ficam marcados até o impacto.
-- O tiro no ar informa, então aparece mesmo com `prefers-reduced-motion`; só tremor, pulso e balanço param. "Animação dos tiros" em "Como jogar" desliga tudo e mostra o resultado na hora.
+- A animação informa, então aparece mesmo com `prefers-reduced-motion`. "Animação dos tiros" em "Como jogar" desliga tudo e mostra o resultado na hora.
 - Sons: mar e vento de fundo, disparo, água, impacto, naufrágio, radar, início da vez, alerta de tempo. Cada som usa o arquivo de mesmo nome em `src/sons/`, se houver; senão, é sintetizado em `src/tela/som.ts`. O mudo está em todas as telas da partida; na batalha, o volume fica em "Como jogar".
 
 ## 9. Acessibilidade

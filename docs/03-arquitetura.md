@@ -60,12 +60,16 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PeerJS 1.5
 │  │  ├─ tabuleiro.ts       grade isométrica e plana
 │  │  ├─ navios.ts          qual imagem usar para cada peça
 │  │  ├─ projecao.ts        do tabuleiro para a tela
-│  │  ├─ disparos.ts        trajetória pontilhada e impactos
-│  │  ├─ som.ts             sons sintetizados, mar de fundo e volume
+│  │  ├─ disparos.ts        tempos da salva, tracejado e impactos
+│  │  ├─ cena.ts            navios que atacam, fumaça, explosões e tremor
+│  │  ├─ perfil.ts          câmera dos navios de lado, dividida com arte/
+│  │  ├─ miniatura.ts       desenho da área de cada ataque
+│  │  ├─ som.ts             sons de src/sons ou sintetizados, mar e volume
 │  │  ├─ lupa.ts            ampliação ao segurar o dedo
 │  │  ├─ ajuda.ts           "Como jogar", com áreas tiradas das regras
 │  │  ├─ retratos.ts        capitães
 │  │  └─ sala, posicionamento, batalha, fim
+│  ├─ sons/                 gravações que substituem os sons sintetizados
 │  └─ main.ts
 ├─ testes/
 │  ├─ regras/

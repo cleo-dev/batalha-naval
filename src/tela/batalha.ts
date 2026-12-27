@@ -5,9 +5,11 @@ import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa } from '../regra
 import { ordenar, type Efeito, type Ordem } from '../regras/salva';
 import type { Mira } from '../partida/partida';
 import { botaoDeAjuda } from './ajuda';
+import { adiantarCena } from './cena';
 import { animarSalva, cronometrar, mostrarTrajetos, sonsDaSalva, type Trajeto } from './disparos';
 import { el } from './dom';
 import { ligarLupa } from './lupa';
+import { miniatura } from './miniatura';
 import { imagemDaPeca } from './navios';
 import { meuQuadro, quadroInimigo } from './quadros';
 import { retratoDe } from './retratos';
@@ -92,6 +94,7 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   const urgencia = el('p', { class: 'so-leitor', role: 'alert' });
   const capitaes = { eu: retratoDe(retrato('eu')), rival: retratoDe(retrato('rival')) };
   const placar = el('ul', { class: 'placar', 'aria-label': 'Frota inimiga' });
+  const soltos = el('p', { class: 'soltos' });
   const registro = el('ol', { class: 'registro', 'aria-label': 'Registro da batalha' });
   const trocar = el('button', { type: 'button', class: 'so-pequena', click: () => destacar(destaque === 'meu' ? 'inimigo' : 'meu') });
   const vista = el('button', { type: 'button', click: () => (alternarVista(), atualizar()) });
@@ -104,20 +107,35 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   });
 
   const botoes = NAVIOS.map((id, n) => {
+    const peca = partida.frota.find((p) => p.id === id)!;
+    const [largura, comprimento] = TAMANHOS[id];
+    // Cada casa do casco sobre o desenho do navio, com a proa para a direita.
+    const casco = casasDa(peca).map((i) => {
+      const { l, c } = casaDe(i);
+      const [ao, de] = peca.o === 'h' ? [c - peca.c, l - peca.l] : [l - peca.l, c - peca.c];
+      return { i, quadro: el('i', { style: `grid-area:${de + 1}/${ao + 1}` }) };
+    });
     const alvo = el('span', { class: 'alvo' });
-    const casco = el('span', { class: 'casco' });
+    const saude = el('span', { class: 'saude' });
     const carga = el('i');
-    const energia = el('span', { class: 'energia' }, el('span', { class: 'trilho' }, carga), el('b'));
+    const energia = el(
+      'span',
+      { class: 'energia' },
+      'Energia',
+      // Um risco no custo de cada especial: a barra passou dele, dá para usar.
+      el('span', { class: 'trilho' }, carga, ...especiaisDe(id).map((x) => el('s', { style: `left:${(ESPECIAIS[x].custo / ENERGIA_MAXIMA) * 100}%` }))),
+      el('b'),
+    );
     const botao = el(
       'button',
-      { type: 'button', class: 'navio', click: () => selecionar(id) },
+      { type: 'button', class: 'navio', style: `--c:${comprimento};--l:${largura}`, click: () => selecionar(id) },
       el('span', { class: 'nome' }, el('kbd', {}, String(n + 1)), ` ${NOMES[id]}`),
-      el('img', { src: imagemDaPeca(id), alt: '', style: `width:${((TAMANHOS[id][1] + 0.7) / 6.7) * 84}%` }),
-      casco,
-      energia,
       alvo,
+      el('span', { class: 'corpo', 'aria-hidden': 'true' }, el('img', { src: imagemDaPeca(id), alt: '' }), el('span', { class: 'casas' }, ...casco.map((x) => x.quadro))),
+      saude,
+      energia,
     );
-    return { id, botao, alvo, casco, carga, energia };
+    return { id, botao, alvo, casco, saude, carga, energia };
   });
 
   // Ajuste fino para dedo: o toque escolhe a casa, as setas corrigem, "Fixar" confirma.
@@ -139,20 +157,24 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     fixar,
   );
 
+  const quem = el('p', { class: 'quem' });
   const acoes = el('div', { class: 'acoes', role: 'group', 'aria-label': 'Ação do navio' });
   const selos = el('p', { class: 'selos' });
 
+  adiantarCena();
+  const topo = el('header', { class: 'topo' }, el('div', { class: 'duelo' }, capitaes.eu, capitaes.rival), el('div', { class: 'dizeres' }, vez, recado, selos), tempo, urgencia);
   const raiz = el(
     'div',
     { class: 'mesa batalha' },
-    el('header', { class: 'topo' }, el('div', { class: 'duelo' }, capitaes.eu, capitaes.rival), el('div', { class: 'dizeres' }, vez, recado, selos), tempo, placar, urgencia),
+    topo,
     inimigo.raiz,
     meu.raiz,
-    acoes,
+    el('aside', { class: 'frota', 'aria-label': 'Sua frota' }, ...botoes.map((b) => b.botao)),
+    el('aside', { class: 'frota-inimiga' }, el('h2', {}, 'Frota inimiga'), placar, soltos),
     el('aside', { class: 'lateral' }, registro, el('div', { class: 'linha' }, trocar, vista, desistir, encerrar)),
     el('div', { class: 'ferramentas' }, botaoDeAjuda(), controleDeSom()),
     ajuste,
-    el('footer', { class: 'barra' }, el('div', { class: 'navios' }, ...botoes.map((b) => b.botao)), atirar),
+    el('footer', { class: 'comando' }, quem, acoes, atirar),
   );
 
   ligarLupa(
@@ -214,8 +236,14 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
 
   const saidaDe = (navio: NavioId) => {
     const q = botoes.find((b) => b.id === navio)!.botao.getBoundingClientRect();
-    return { x: q.left + q.width / 2, y: Math.min(q.top + 24, innerHeight + 30) };
+    return telaPequena.matches ? { x: q.left + q.width / 2, y: Math.min(q.top + 24, innerHeight + 30) } : { x: q.right, y: q.top + q.height / 2 };
   };
+  /** Casas em chamas no tabuleiro em destaque, para a fumaça. As que ainda vão ser atingidas esperam o tiro. */
+  function fogos() {
+    const tabuleiro = destaque === 'meu' ? meu : inimigo;
+    const { marcas } = destaque === 'meu' ? meuQuadro(partida.estado) : quadroInimigo(partida.estado);
+    return marcas.flatMap((marca, i) => (marca === 'acerto' && !(Date.now() < noArAte && atrasos?.has(i)) ? [{ casa: i, p: tabuleiro.pontoDaCasa(i) }] : []));
+  }
   const ladoDe = (tabuleiro: Tabuleiro) => tabuleiro.raiz.querySelector<HTMLElement>('.plano')!.offsetWidth / 14;
 
   /** Os tracejados da mira: um por navio com alvo, mais o do navio escolhido até o ponteiro. */
@@ -256,31 +284,39 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   }
 
   function desenharAcoes(): void {
+    const focado = [...acoes.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
     if (!selecionado || !partida.minhaVez) {
-      acoes.replaceChildren(el('p', {}, partida.minhaVez ? 'Tudo mirado. Escolha um navio para mudar.' : 'Espere a sua vez.'));
+      quem.replaceChildren(partida.minhaVez ? 'Todos os navios têm alvo.' : `Vez de ${rival()}.`);
+      acoes.replaceChildren(el('p', { class: 'dica' }, partida.minhaVez ? 'Atire, ou escolha um navio à esquerda para mudar o ataque dele.' : 'Seus ataques voltam na sua vez.'));
       return;
     }
-    const atual = acaoDe(selecionado);
-    const energia = partida.energia[selecionado];
-    const lista: Acao[] = ['padrao', ...especiaisDe(selecionado)];
-    const botao = (acao: Acao, n: number) => {
-      const { nome, custo } = acao === 'padrao' ? { nome: 'Tiro comum', custo: 0 } : ESPECIAIS[acao];
+    const navio = selecionado;
+    const atual = acaoDe(navio);
+    const energia = partida.energia[navio];
+    const mira = partida.miras.get(navio);
+    const onde = mira ? (atual === 'pulso' ? 'pronto' : nomeDaCasa(mira.casa)) : '';
+    const falta = onde ? 'alvo escolhido' : `escolha a casa no ${atual === 'escudo' ? 'seu tabuleiro' : 'tabuleiro inimigo'}`;
+    quem.replaceChildren('Atacando com ', el('strong', {}, NOMES[navio]), ` · ${energia} de energia · ${falta}`);
+    const cartao = (acao: Acao, n: number) => {
+      const { nome, custo, resumo } = acao === 'padrao' ? { nome: 'Tiro comum', custo: 0, resumo: 'Atinge 1 casa.' } : ESPECIAIS[acao];
+      const usando = atual === acao;
+      const falta = custo - energia;
       const novo = el(
         'button',
-        { type: 'button', class: 'acao', 'aria-pressed': String(atual === acao), click: () => escolherAcao(acao) },
-        el('kbd', {}, 'QWE'[n]!),
-        el('span', {}, nome),
-        el('b', {}, custo ? String(custo) : ''),
+        { type: 'button', class: 'acao', 'aria-pressed': String(usando), click: () => escolherAcao(acao) },
+        miniatura(acao),
+        el('span', { class: 'titulo' }, el('kbd', {}, 'QWE'[n]!), ` ${nome}`),
+        el('b', {}, custo ? String(custo) : 'grátis'),
+        el('span', { class: 'resumo' }, resumo),
+        el('span', { class: 'situacao' }, falta > 0 ? `Falta ${falta} de energia` : usando ? (onde ? `Em uso: ${onde}` : 'Em uso') : 'Disponível'),
       );
-      novo.disabled = energia < custo;
+      novo.dataset.situacao = falta > 0 ? 'falta' : usando ? 'uso' : 'livre';
+      novo.disabled = falta > 0;
       return novo;
     };
-    const focado = [...acoes.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
-    const giravel = ['faixa', 'linha'].includes(tipoDe(atual));
     acoes.replaceChildren(
-      ...lista.map(botao),
-      el('p', {}, atual === 'padrao' ? 'Atinge 1 casa.' : `${ESPECIAIS[atual].resumo}${atual === 'escudo' ? ' Escolha no seu tabuleiro.' : ''}`),
-      ...(giravel ? [el('button', { type: 'button', class: 'girar', click: girar }, 'Girar (R)')] : []),
+      ...(['padrao', ...especiaisDe(navio)] as const).map(cartao),
+      ...(['faixa', 'linha'].includes(tipoDe(atual)) ? [el('button', { type: 'button', class: 'girar', click: girar }, 'Girar (R)')] : []),
     );
     if (focado >= 0) acoes.querySelectorAll('button')[focado]?.focus();
   }
@@ -379,20 +415,13 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     noArAte = Date.now() + salva.total;
     const alvo = meuTiro ? inimigo : meu;
     if (telaPequena.matches) requestAnimationFrame(() => alvo.raiz.scrollIntoView({ block: 'center', behavior: 'smooth' })); // o botão de atirar fica longe do tabuleiro
-    interromper = animarSalva(
-      raiz,
-      salva,
-      ({ efeito }, n) => {
-        if (meuTiro) return saidaDe(efeito.navio);
-        // O do rival vem do alto do mapa, espalhado, sem entregar a posição do navio.
-        const [a, b] = [alvo.pontoDaCasa(0), alvo.pontoDaCasa(13)];
-        const x = Math.abs(a.y - b.y) < 4 ? (a.x + b.x) / 2 : a.x;
-        const lado = ladoDe(alvo);
-        return { x: x + (n - (salva.tiros.length - 1) / 2) * lado * 2.4, y: a.y - lado * 1.6 };
-      },
-      (i) => alvo.pontoDaCasa(i),
-      () => ladoDe(alvo),
-    );
+    interromper = animarSalva(raiz, salva, {
+      doRival: !meuTiro,
+      destino: (i) => alvo.pontoDaCasa(i),
+      casa: () => ladoDe(alvo),
+      teto: () => topo.getBoundingClientRect().bottom,
+      tremer: (x, y) => (alvo.raiz.style.translate = x || y ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : ''),
+    });
     fimDaSalva = setTimeout(() => {
       atrasos = undefined;
       atualizar();
@@ -411,8 +440,9 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     const plana = vistaPlana();
     if (raiz.isConnected && !raiz.querySelector('.trajetos')) {
       tracando?.();
-      tracando = mostrarTrajetos(raiz, trajetos, () => ladoDe(inimigo), animado);
+      tracando = mostrarTrajetos(raiz, trajetos, fogos, () => ladoDe(destaque === 'meu' ? meu : inimigo), animado);
     }
+    raiz.classList.toggle('em-cena', noAr);
     raiz.dataset.destaque = destaque;
     raiz.dataset.vez = minhaVez ? 'eu' : 'rival';
     capitaes.eu.classList.toggle('espera', !minhaVez);
@@ -453,40 +483,52 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     }
 
     const inimigosVivos = vivosDe(estado, 'rival');
-    if (!noAr) placar.replaceChildren(
-      ...NAVIOS.map((id) =>
-        el(
-          'li',
-          { 'data-vivo': String(inimigosVivos.includes(id)) },
-          el('img', { style: `width:${TAMANHOS[id][1] * 13}px`, src: imagemDaPeca(id, !inimigosVivos.includes(id)), alt: `${NOMES[id]}${inimigosVivos.includes(id) ? '' : ', afundado'}` }),
-        ),
-      ),
-    );
+    if (!noAr) {
+      placar.replaceChildren(
+        ...NAVIOS.map((id) => {
+          const vivo = inimigosVivos.includes(id);
+          return el(
+            'li',
+            { 'data-vivo': String(vivo), style: `--c:${TAMANHOS[id][1]};--l:${TAMANHOS[id][0]}` },
+            el('span', { class: 'corpo', 'aria-hidden': 'true' }, el('img', { src: imagemDaPeca(id, !vivo), alt: '' })),
+            el('span', {}, NOMES[id]),
+            el('b', {}, vivo ? 'na água' : 'afundado'),
+          );
+        }),
+      );
+      const acertos = quadroInimigo(estado).marcas.filter((m) => m === 'acerto').length;
+      soltos.textContent = acertos ? `${acertos} ${acertos === 1 ? 'acerto' : 'acertos'} em navios que ainda flutuam.` : `${inimigosVivos.length} de ${NAVIOS.length} navios na água.`;
+    }
 
-    for (const { id, botao, alvo, casco, carga, energia } of botoes) {
+    for (const { id, botao, alvo, casco, saude, carga, energia } of botoes) {
       const vivo = vivos.includes(id);
-      const casas = casasDa(partida.frota.find((p) => p.id === id)!);
       const mira = miras.get(id);
+      const acao = acaoDe(id);
+      const usando = selecionado === id && minhaVez;
       botao.disabled = !vivo || !minhaVez;
       botao.dataset.vivo = String(vivo);
-      botao.setAttribute('aria-pressed', String(selecionado === id));
-      const restam = casas.filter((i) => !estado.defesa.atingidas.has(i)).length;
-      casco.textContent = `Casco ${restam}/${casas.length}`;
-      const acao = acaoDe(id);
-      const apelido = acao === 'padrao' ? '' : ESPECIAIS[acao].nome.split(' ')[0]!;
-      const onde = mira && acao !== 'pulso' ? nomeDaCasa(mira.casa) : '';
-      alvo.textContent = !vivo ? 'afundado' : mira ? `${apelido} ${onde}`.trim() : apelido ? `${apelido}…` : 'sem alvo';
+      botao.setAttribute('aria-pressed', String(usando));
+      // Durante os tiros do rival, o casco só muda depois que eles caem.
+      if (!noAr || estado.lances.at(-1)?.autor === 'eu') {
+        for (const { i, quadro } of casco) quadro.classList.toggle('ferida', estado.defesa.atingidas.has(i));
+        const restam = casco.filter((x) => !estado.defesa.atingidas.has(x.i)).length;
+        saude.textContent = vivo ? `Casco ${restam}/${casco.length}` : 'Afundado';
+        saude.dataset.nivel = restam === casco.length ? 'cheio' : restam * 2 > casco.length ? 'ferido' : 'grave';
+      }
+      const nome = acao === 'padrao' ? '' : `${ESPECIAIS[acao].nome.split(' ')[0]} `;
+      alvo.textContent = !vivo || !minhaVez ? '' : mira ? `${nome}${acao === 'pulso' ? 'pronto' : nomeDaCasa(mira.casa)}` : usando ? 'mirando…' : 'sem alvo';
+      alvo.dataset.mira = String(!!mira);
       carga.style.width = `${(partida.energia[id] / ENERGIA_MAXIMA) * 100}%`;
       energia.lastElementChild!.textContent = String(partida.energia[id]);
-      energia.setAttribute('aria-label', `energia ${partida.energia[id]}`);
       energia.dataset.pode = String(vivo && especiaisDe(id).some((x) => ESPECIAIS[x].custo <= partida.energia[id]));
-      alvo.dataset.mira = String(!!mira);
     }
 
     if (!atirar.dataset.confirma || miras.size) {
       delete atirar.dataset.confirma;
       atirar.textContent = miras.size ? `Atirar ${miras.size}/${maximo()}` : 'Passar a vez';
     }
+    atirar.dataset.cheio = String(minhaVez && miras.size === maximo());
+    atirar.dataset.vazio = String(!miras.size);
     atirar.disabled = !minhaVez;
     desistir.disabled = !!estado.pendente;
     ajuste.hidden = cursor === null || !minhaVez;

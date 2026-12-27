@@ -1,10 +1,11 @@
 // Formatos e validação das mensagens. Ver docs/04-multiplayer.md, seção 3.
 
-import { LADO, NAVIOS, type NavioId } from '../regras/constantes';
+import { SENTIDOS } from '../regras/areas';
+import { ACOES, LADO, NAVIOS, TOTAL_CASAS, type NavioId } from '../regras/constantes';
 import { PECAS, type Casa, type Peca } from '../regras/pecas';
-import type { Efeito, Ordem, Resultado } from '../regras/salva';
+import { ordemBemFormada, type CasaAtingida, type Efeito, type Ordem, type Resultado } from '../regras/salva';
 
-export const VERSAO_PROTOCOLO = 2;
+export const VERSAO_PROTOCOLO = 3;
 export const TAMANHO_MAXIMO = 64 * 1024;
 export const NOME_MAXIMO = 20;
 
@@ -18,14 +19,16 @@ export type MensagemControle =
   | { tipo: 'sinal'; dados: { hora: number; resposta: boolean } }
   | { tipo: 'retomar'; dados: { recebidas: number } };
 
+export type EscudoRevelado = Casa & { turno: number };
+
 /** Mensagens da partida: numeradas, guardadas e reenviadas até chegarem. */
 export type MensagemJogo =
   | { tipo: 'lacre'; dados: { frota: string; sorteio: string } }
   | { tipo: 'sorteio'; dados: { numero: string } }
-  | { tipo: 'ataque'; dados: { turno: number; porTempo: boolean; ordens: Ordem[] } }
-  | { tipo: 'resultado'; dados: { turno: number } & Resultado }
+  | { tipo: 'ataque'; dados: { turno: number; porTempo: boolean; numero: string; ordens: Ordem[] } }
+  | { tipo: 'resultado'; dados: { turno: number; numero: string } & Resultado }
   | { tipo: 'desistir'; dados: { motivo: MotivoDesistencia } }
-  | { tipo: 'revelar'; dados: { frota: Peca[]; sal: string } }
+  | { tipo: 'revelar'; dados: { frota: Peca[]; sal: string; escudos: EscudoRevelado[] } }
   | { tipo: 'revanche'; dados: Record<string, never> };
 
 export type Mensagem = MensagemControle | MensagemJogo;
@@ -110,22 +113,26 @@ function lerDados(tipo: unknown, d: Objeto): Mensagem | null {
       return ehHash(d.numero) ? { tipo, dados: { numero: d.numero } } : null;
     case 'ataque': {
       const ordens = lista(d.ordens, NAVIOS.length, lerOrdem);
-      return ordens && ehContador(d.turno) && typeof d.porTempo === 'boolean'
-        ? { tipo, dados: { turno: d.turno, porTempo: d.porTempo, ordens } }
+      return ordens && ehContador(d.turno) && typeof d.porTempo === 'boolean' && ehHash(d.numero)
+        ? { tipo, dados: { turno: d.turno, porTempo: d.porTempo, numero: d.numero, ordens } }
         : null;
     }
     case 'resultado': {
       const efeitos = lista(d.efeitos, NAVIOS.length, lerEfeito);
       const boias = lista(d.boias, 3, lerCasa);
-      return efeitos && boias && ehContador(d.turno) && typeof d.fim === 'boolean'
-        ? { tipo, dados: { turno: d.turno, efeitos, boias, fim: d.fim } }
+      return efeitos && boias && ehContador(d.turno) && typeof d.fim === 'boolean' && ehHash(d.numero)
+        ? { tipo, dados: { turno: d.turno, numero: d.numero, efeitos, boias, fim: d.fim } }
         : null;
     }
     case 'desistir':
       return umDe(d.motivo, ['desistencia', 'inatividade', 'queda']) ? { tipo, dados: { motivo: d.motivo } } : null;
     case 'revelar': {
       const frota = lista(d.frota, PECAS.length, lerPeca);
-      return frota && ehHash(d.sal) ? { tipo, dados: { frota, sal: d.sal } } : null;
+      const escudos = lista(d.escudos, 200, (item): EscudoRevelado | null => {
+        const casa = lerCasa(item);
+        return casa && ehObjeto(item) && ehContador(item.turno) ? { turno: item.turno, ...casa } : null;
+      });
+      return frota && escudos && ehHash(d.sal) ? { tipo, dados: { frota, sal: d.sal, escudos } } : null;
     }
     case 'revanche':
       return { tipo, dados: {} };
@@ -146,18 +153,59 @@ function lerPeca(valor: unknown): Peca | null {
 }
 
 function lerOrdem(valor: unknown): Ordem | null {
-  if (!ehObjeto(valor) || !umDe<NavioId>(valor.navio, NAVIOS) || valor.acao !== 'padrao') return null;
-  if (!ehObjeto(valor.alvo) || valor.alvo.tipo !== 'casa') return null;
-  const casa = lerCasa(valor.alvo.casa);
-  return casa ? { navio: valor.navio, acao: 'padrao', alvo: { tipo: 'casa', casa } } : null;
+  if (!ehObjeto(valor) || !umDe<NavioId>(valor.navio, NAVIOS) || !umDe(valor.acao, ACOES)) return null;
+  const ordem: Ordem = { navio: valor.navio, acao: valor.acao, casa: null };
+  if (valor.casa !== null && !(ordem.casa = lerCasa(valor.casa))) return null;
+  if (valor.giro !== undefined) {
+    if (!umDe(valor.giro, ['h', 'v', ...SENTIDOS])) return null;
+    ordem.giro = valor.giro;
+  }
+  if (valor.fragata !== undefined) {
+    const fragata = lerPeca(valor.fragata);
+    if (!fragata) return null;
+    ordem.fragata = fragata;
+  }
+  if (valor.lacre !== undefined) {
+    if (!ehHash(valor.lacre)) return null;
+    ordem.lacre = valor.lacre;
+  }
+  return ordemBemFormada(ordem) ? ordem : null;
+}
+
+function lerAtingida(item: unknown): CasaAtingida | null {
+  const casa = lerCasa(item);
+  if (!casa || !ehObjeto(item)) return null;
+  if (item.estado === 'acerto') {
+    return typeof item.primeiro === 'boolean' ? { ...casa, estado: 'acerto', primeiro: item.primeiro } : null;
+  }
+  return umDe(item.estado, ['agua', 'escudo']) ? { ...casa, estado: item.estado } : null;
 }
 
 function lerEfeito(valor: unknown): Efeito | null {
   if (!ehObjeto(valor) || !umDe<NavioId>(valor.navio, NAVIOS)) return null;
-  const casas = lista(valor.casas, 1, (item) => {
-    const casa = lerCasa(item);
-    return casa && ehObjeto(item) && umDe(item.estado, ['agua', 'acerto']) ? { ...casa, estado: item.estado } : null;
-  });
-  const afundados = lista(valor.afundados, 1, lerPeca);
-  return casas && afundados ? { navio: valor.navio, casas, afundados } : null;
+  const casas = lista(valor.casas, TOTAL_CASAS, lerAtingida);
+  const afundados = lista(valor.afundados, NAVIOS.length, lerPeca);
+  if (!casas || !afundados) return null;
+  const efeito: Efeito = { navio: valor.navio, casas, afundados };
+  // A ordem dos campos importa: a conferência compara os textos.
+  if (valor.escudoQuebrou !== undefined) {
+    if (valor.escudoQuebrou !== true) return null;
+    efeito.escudoQuebrou = true;
+  }
+  if (valor.detectadas !== undefined) {
+    const detectadas = lista(valor.detectadas, TOTAL_CASAS, lerCasa);
+    if (!detectadas) return null;
+    efeito.detectadas = detectadas;
+  }
+  if (valor.revelados !== undefined) {
+    const revelados = lista(valor.revelados, PECAS.length, lerPeca);
+    if (!revelados) return null;
+    efeito.revelados = revelados;
+  }
+  if (valor.parouEm !== undefined) {
+    const parouEm = lerCasa(valor.parouEm);
+    if (valor.parouEm !== null && !parouEm) return null;
+    efeito.parouEm = parouEm;
+  }
+  return efeito;
 }

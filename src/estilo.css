@@ -255,6 +255,7 @@ main.jogando {
   z-index: 1;
   top: 0;
   left: 0;
+  max-width: 6em;
   margin: 0;
   font: 600 1.125rem/1.2 var(--rotulo);
   text-shadow: 0 1px 3px var(--carvao);
@@ -410,7 +411,7 @@ main.jogando {
   background: none;
 }
 
-.ativo .casa.area,
+.casa.area,
 .ativo .casa:hover:enabled {
   background: rgb(232 119 46 / 0.4);
 }
@@ -456,6 +457,22 @@ main.jogando {
   inset: 36%;
   background: var(--laranja);
   border: 1px solid var(--carvao);
+}
+
+.casa[data-marca='detectada']::after {
+  inset: 14%;
+  background: rgb(92 201 192 / 0.28);
+  border: 2px dashed #5cc9c0;
+}
+
+.casa[data-marca='livre']::after {
+  inset: 42%;
+  background: var(--neve-suja);
+  border-radius: 50%;
+}
+
+.casa.escudo {
+  background: rgb(63 175 166 / 0.35);
 }
 
 .casa[data-marca='boia']::after {
@@ -505,6 +522,11 @@ main.jogando {
   filter: brightness(1.2) drop-shadow(0 0 3px var(--petroleo)) drop-shadow(0 0 5px var(--petroleo));
 }
 
+.peca[data-estado='revelada'] {
+  opacity: 0.85;
+  filter: drop-shadow(0 0 3px #5cc9c0) drop-shadow(0 0 6px #5cc9c0);
+}
+
 .peca[data-estado='invalida'] {
   filter: brightness(0.75) drop-shadow(0 0 3px var(--laranja)) drop-shadow(0 0 5px var(--laranja));
 }
@@ -540,7 +562,9 @@ main.jogando {
 /* batalha */
 
 .batalha {
-  grid-template: 'topo topo' auto 'grande pequena' minmax(0, 1fr) 'grande lateral' minmax(0, 1fr) 'barra barra' auto / minmax(0, 1fr) minmax(280px, 26vw);
+  grid-template:
+    'topo topo' auto 'grande pequena' minmax(168px, 1.3fr) 'grande acoes' auto 'grande lateral' minmax(96px, 1fr)
+    'barra barra' auto / minmax(0, 1fr) minmax(290px, 26vw);
   gap: 12px 20px;
 }
 
@@ -595,7 +619,7 @@ main.jogando {
   background: linear-gradient(var(--laranja), var(--laranja)) center / 100% 2px no-repeat;
 }
 
-.batalha > :is(.topo, .lateral, .barra) {
+.batalha > :is(.topo, .acoes, .lateral, .barra) {
   position: relative;
   z-index: 2;
 }
@@ -608,9 +632,33 @@ main.jogando {
 }
 
 .batalha .regiao .moldura {
-  --lado: min(86cqw, 100cqh - 66px);
-  height: calc(100% - 38px);
-  margin-top: 38px;
+  --lado: min(100cqw - 4px, 100cqh - 4px);
+  height: 100%;
+  margin: 0;
+}
+
+/* O mapa pequeno fica à direita, sem coordenadas; o nome da casa aparece ao lado. */
+.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) :is(.plano, .pecas),
+.batalha[data-destaque='meu'] .regiao:nth-of-type(1) :is(.plano, .pecas) {
+  translate: calc(50cqw - var(--lado) / 2 - 2px) 0;
+}
+
+.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) .plano,
+.batalha[data-destaque='meu'] .regiao:nth-of-type(1) .plano {
+  translate: calc(50cqw - var(--lado) - 2px) -50%;
+  box-shadow: none;
+}
+
+.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) :is(.letras, .numeros),
+.batalha[data-destaque='meu'] .regiao:nth-of-type(1) :is(.letras, .numeros) {
+  display: none;
+}
+
+.batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) .leitura,
+.batalha[data-destaque='meu'] .regiao:nth-of-type(1) .leitura {
+  top: 40px;
+  right: auto;
+  left: 12px;
 }
 
 .batalha .regiao h2,
@@ -662,6 +710,90 @@ main.jogando {
 .batalha:not([data-aviso])::after,
 .batalha[data-aviso='']::after {
   display: none;
+}
+
+.acoes {
+  grid-area: acoes;
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  background: var(--lama-escura);
+}
+
+.acoes p {
+  margin: 2px 4px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.acoes button {
+  min-height: 36px;
+  padding: 0 10px;
+  border-width: 2px;
+  border-color: var(--lama);
+  font-size: 1.0625rem;
+}
+
+.acao {
+  display: grid;
+  grid-template-columns: 1.2em 1fr auto;
+  align-items: center;
+  text-align: left;
+}
+
+.acao kbd {
+  color: var(--neve-suja);
+  font: inherit;
+}
+
+.acao b {
+  color: var(--petroleo);
+  font: inherit;
+}
+
+.acao[aria-pressed='true'] {
+  border-color: var(--laranja);
+}
+
+.selos {
+  margin: 0;
+  color: var(--petroleo);
+  font: 600 1rem/1.3 var(--rotulo);
+}
+
+.selos:empty {
+  display: none;
+}
+
+.energia {
+  grid-area: energia;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--neve-suja);
+  font: 600 0.875rem/1 var(--rotulo);
+}
+
+.energia b {
+  min-width: 2.2em;
+  font: inherit;
+  text-align: right;
+}
+
+.trilho {
+  flex: 1;
+  height: 6px;
+  background: var(--carvao);
+}
+
+.trilho i {
+  display: block;
+  height: 100%;
+  background: var(--petroleo);
+}
+
+.energia[data-pode='true'] b {
+  color: var(--petroleo);
 }
 
 .lateral {
@@ -719,7 +851,7 @@ main.jogando {
 
 .navio {
   display: grid;
-  grid-template: 'nome alvo' auto 'imagem imagem' 34px 'casco casco' auto / 1fr auto;
+  grid-template: 'nome alvo' auto 'imagem imagem' 34px 'casco casco' auto 'energia energia' auto / 1fr auto;
   align-items: center;
   gap: 4px 8px;
   height: 100%;
@@ -766,12 +898,13 @@ main.jogando {
 
 .navio .casco {
   grid-area: casco;
-  color: var(--petroleo);
-  font-size: 0.75rem;
-  letter-spacing: 1px;
+  color: var(--neve-suja);
+  font: 600 0.9375rem/1.2 var(--rotulo);
 }
 
 .navio .alvo {
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--neve-suja);
   font-weight: 500;
 }
@@ -830,7 +963,7 @@ main.jogando {
   border-color: var(--laranja);
 }
 
-@media (max-width: 1240px) and (min-width: 900px) {
+@media (max-width: 1500px) and (min-width: 900px) {
   .navio .alvo {
     grid-area: casco;
     justify-self: end;
@@ -859,12 +992,20 @@ main.jogando {
   }
 
   .batalha {
-    grid-template: 'topo' auto 'grande' auto 'barra' auto 'lateral' auto / minmax(0, 1fr);
+    grid-template: 'topo' auto 'grande' auto 'acoes' auto 'barra' auto 'lateral' auto / minmax(0, 1fr);
   }
 
   .batalha[data-destaque='inimigo'] .regiao:nth-of-type(2),
   .batalha[data-destaque='meu'] .regiao:nth-of-type(1) {
     display: none;
+  }
+
+  .acoes button {
+    min-height: 46px;
+  }
+
+  .acao kbd {
+    visibility: hidden;
   }
 
   .batalha::after {
@@ -903,7 +1044,7 @@ main.jogando {
   }
 
   .navio {
-    grid-template: 'nome' auto 'imagem' 30px 'casco' auto 'alvo' auto / minmax(0, 1fr);
+    grid-template: 'nome' auto 'imagem' 30px 'casco' auto 'energia' auto 'alvo' auto / minmax(0, 1fr);
     padding: 6px 8px;
   }
 

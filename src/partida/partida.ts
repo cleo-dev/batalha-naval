@@ -1,28 +1,36 @@
 // Conduz a partida deste lado: guarda antes de enviar, reenvia o que faltou, cuida das miras e dos prazos.
 
-import { lacrarFrota, segredoAleatorio, sha256 } from '../rede/lacre';
+import { lacrarEscudo, lacrarFrota, segredoAleatorio, sha256 } from '../rede/lacre';
 import type { Envelope, MensagemJogo, MotivoDesistencia } from '../rede/protocolo';
 import {
   AUSENCIA_MAXIMA,
+  custoDe,
+  ESPECIAIS,
   LIMITE_TURNO_1,
   TEMPO_POSICIONAR,
   TEMPO_TURNO,
   VAZIOS_PARA_ENCERRAR,
+  type Acao,
   type NavioId,
 } from '../regras/constantes';
 import { frotaValida, indice, podeFicar, sortearFrota, type Casa, type Peca } from '../regras/pecas';
-import type { Ordem } from '../regras/salva';
+import type { Giro } from '../regras/areas';
+import type { Energia } from '../regras/energia';
+import { casasDoEscudo, type Ordem } from '../regras/salva';
 import { aplicar, casaLivre, novaPartida, ordensPermitidas, reagir, vivosDe, type Autor, type Estado, type Segredos } from './estado';
 
 /** Tempo dado antes do relógio para ver o resultado do turno anterior. */
 export const FOLGA = 5_000;
 
+/** O que um navio vai fazer neste turno. `casa` é do próprio campo no Escudo e não tem uso no Pulso. */
+export type Mira = { acao: Acao; casa: Casa; giro?: Giro };
+
 export type Salvo = {
-  v: 2;
+  v: 3;
   eventos: { de: Autor; m: MensagemJogo }[];
   segredos: Segredos[];
   rascunho: Peca[];
-  miras: [NavioId, Casa][];
+  miras: [NavioId, Mira][];
   prazo: { chave: string; fim: number } | null;
   ausencia: number;
 };
@@ -52,7 +60,7 @@ export class Partida {
     salvo?: Salvo | null,
   ) {
     this.salvo = salvo ?? {
-      v: 2,
+      v: 3,
       eventos: [],
       segredos: [],
       rascunho: this.sortear(),
@@ -72,7 +80,11 @@ export class Partida {
     return this.estado.segredos?.frota ?? this.salvo.rascunho;
   }
 
-  get miras(): ReadonlyMap<NavioId, Casa> {
+  get energia(): Readonly<Energia> {
+    return this.estado.energia;
+  }
+
+  get miras(): ReadonlyMap<NavioId, Mira> {
     return new Map(this.salvo.miras);
   }
 
@@ -119,7 +131,7 @@ export class Partida {
 
   ficarPronto(): void {
     if (this.pronto || this.estado.fase !== 'posicionando' || !frotaValida(this.salvo.rascunho)) return;
-    const segredos = { frota: this.salvo.rascunho, sal: segredoAleatorio(), numero: segredoAleatorio() };
+    const segredos = { frota: this.salvo.rascunho, sal: segredoAleatorio(), numero: segredoAleatorio(), escudos: [] };
     this.salvo.segredos[this.estado.numero - 1] = segredos;
     this.falar({
       tipo: 'lacre',
@@ -128,16 +140,18 @@ export class Partida {
   }
 
   /** Devolve o motivo quando a mira não é aceita. */
-  mirar(navio: NavioId, casa: Casa): string | null {
+  mirar(navio: NavioId, casa: Casa, acao: Acao = 'padrao', giro?: Giro): string | null {
     if (!this.minhaVez) return 'Espere a sua vez.';
     if (!vivosDe(this.estado, 'eu').includes(navio)) return 'Este navio afundou.';
-    if (!casaLivre(this.estado, indice(casa))) return 'Esta casa já foi atingida.';
+    if (this.energia[navio] < custoDe(acao)) return 'Energia insuficiente.';
+    if (acao === 'padrao' && !casaLivre(this.estado, indice(casa))) return 'Esta casa já foi atingida.';
+    if (acao === 'escudo' && !casasDoEscudo(this.frota, casa)) return 'O escudo não pode cobrir a própria Corveta.';
     const outras = this.salvo.miras.filter(([id]) => id !== navio);
-    if (outras.some(([, c]) => indice(c) === indice(casa))) return 'Outro navio já mira esta casa.';
+    if (acao === 'padrao' && outras.some(([, m]) => m.acao === 'padrao' && indice(m.casa) === indice(casa))) return 'Outro navio já mira esta casa.';
     if (this.estado.turno === 1 && outras.length >= LIMITE_TURNO_1) {
       return `No primeiro turno, só ${LIMITE_TURNO_1} navios atiram.`;
     }
-    this.salvo.miras = [...outras, [navio, { l: casa.l, c: casa.c }]];
+    this.salvo.miras = [...outras, [navio, { acao, casa: { l: casa.l, c: casa.c }, ...(giro && { giro }) }]];
     this.concluir();
     return null;
   }
@@ -149,12 +163,13 @@ export class Partida {
 
   atirar(porTempo = false): void {
     if (!this.minhaVez) return;
-    const ordens = this.salvo.miras.map(
-      ([navio, casa]): Ordem => ({ navio, acao: 'padrao', alvo: { tipo: 'casa', casa } }),
-    );
-    if (!ordensPermitidas(this.estado, 'eu', ordens)) return;
+    const { turno, segredos } = this.estado;
+    const escudo = this.salvo.miras.find(([, m]) => m.acao === 'escudo')?.[1].casa;
+    const ordens = this.salvo.miras.map(([navio, mira]) => this.ordemDe(navio, mira));
+    if (!segredos || !ordensPermitidas(this.estado, 'eu', ordens)) return;
+    if (escudo) segredos.escudos.push({ turno, l: escudo.l, c: escudo.c });
     this.salvo.miras = [];
-    this.falar({ tipo: 'ataque', dados: { turno: this.estado.turno, porTempo, ordens } });
+    this.falar({ tipo: 'ataque', dados: { turno, porTempo, numero: segredoAleatorio(), ordens } });
   }
 
   desistir(): void {
@@ -224,6 +239,15 @@ export class Partida {
   }
 
   // --- interno ---
+
+  private ordemDe(navio: NavioId, { acao, casa, giro }: Mira): Ordem {
+    const semAlvo = acao !== 'padrao' && ['proprio', 'nenhum'].includes(ESPECIAIS[acao].mira);
+    const ordem: Ordem = { navio, acao, casa: semAlvo ? null : casa };
+    if (giro) ordem.giro = giro;
+    if (acao === 'missil') ordem.fragata = this.frota.find((p) => p.id === 'fragata')!;
+    if (acao === 'escudo') ordem.lacre = lacrarEscudo(casa, this.estado.turno, this.estado.segredos!.sal);
+    return ordem;
+  }
 
   private sortear(): Peca[] {
     return sortearFrota(this.meio.acaso ?? (() => crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32));

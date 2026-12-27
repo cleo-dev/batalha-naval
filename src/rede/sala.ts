@@ -84,7 +84,7 @@ export function guardarPartida(codigo: string, salvo: { v: number }): void {
 export function recuperarPartida(codigo: string): { v: number } | null {
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE_PARTIDA + codigo) ?? 'null') as { v: number } | null;
-    return salvo?.v === 2 ? salvo : null;
+    return salvo?.v === 3 ? salvo : null;
   } catch {
     return null;
   }

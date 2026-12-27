@@ -47,7 +47,8 @@ Versões publicadas em 26/12/2026, como ponto de partida: Vite 8.4.6, PeerJS 1.5
 │  │  ├─ constantes.ts      todos os números do 01-regras
 │  │  ├─ pecas.ts           tamanhos, casas ocupadas, frota válida
 │  │  ├─ salva.ts           ordens, resultado e o que cada lado enxerga
-│  │  ├─ (etapa 4)          areas.ts, energia.ts e aleatorio.ts
+│  │  ├─ areas.ts           formatos e ordem de impacto dos especiais
+│  │  ├─ energia.ts         ganhos e custos
 │  │  └─ auditoria.ts       refaz a partida e confere
 │  ├─ partida/
 │  │  ├─ estado.ts          estado = mensagens aplicadas em ordem

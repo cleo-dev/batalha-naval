@@ -18,19 +18,24 @@ export function meuQuadro(e: Estado): Quadro {
     peca,
     estado: casasDa(peca).every((i) => e.defesa.atingidas.has(i)) ? 'afundada' : 'inteira',
   }));
-  return { marcas, pecas };
+  return { marcas, pecas, escudo: new Set(e.defesa.escudo?.casas) };
 }
 
 export function quadroInimigo(e: Estado): Quadro {
   const boias = new Set(e.visao.boias.map(indice));
   const destrocos = new Set(e.visao.afundados.flatMap(casasDa));
   const marcas = e.visao.marcas.map((marca, i): MarcaVisual | null =>
-    boias.has(i) ? 'boia' : destrocos.has(i) ? 'afundado' : marca,
+    {
+    if (boias.has(i)) return 'boia';
+    if (destrocos.has(i)) return 'afundado';
+    return marca ?? (e.visao.detectadas.has(i) ? 'detectada' : e.visao.livres.has(i) ? 'livre' : null);
+  },
   );
   const afundadas = e.visao.afundados.map((peca): PecaVisual => ({ peca, estado: 'afundada' }));
   const vistas = new Set(e.visao.afundados.map((p) => p.id));
-  const reveladas = (e.frotaRival ?? [])
+  // Vistas pelo Satélite ou pelo Míssil; no fim, a frota inteira.
+  const reveladas = (e.frotaRival ?? e.visao.revelados)
     .filter((p) => !vistas.has(p.id as never))
-    .map((peca): PecaVisual => ({ peca, estado: 'inteira' }));
+    .map((peca): PecaVisual => ({ peca, estado: e.frotaRival ? 'inteira' : 'revelada' }));
   return { marcas, pecas: [...afundadas, ...reveladas] };
 }

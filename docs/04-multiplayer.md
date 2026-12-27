@@ -22,13 +22,13 @@ O link é a chave da sala: quem o tiver pode entrar enquanto houver vaga.
 Texto JSON, em canal confiável e ordenado:
 
 ```json
-{ "v": 2, "seq": 12, "tipo": "ataque", "dados": { } }
+{ "v": 3, "seq": 12, "tipo": "ataque", "dados": { } }
 ```
 
 - `v`: versão do protocolo. Versões diferentes geram `recusa` com o pedido de recarregar a página.
 - `seq`: número da mensagem de jogo, contado por jogador. Repetida é ignorada; se faltar alguma, ela é pedida de novo.
 - `ola`, `recusa`, `sinal` e `retomar` são mensagens de conexão: levam `seq` 0 e não são guardadas.
-- Na etapa 2 só existe o ataque padrão. `preparo`, os números secretos de turno e os campos opcionais dos especiais entram na etapa 4.
+- O número secreto de quem defende sai do sal da frota, lacrado no início: `SHA-256("turno:" + turno + ":" + sal)`. Não há troca extra por turno, e a conferência final prova que ele não foi escolhido depois.
 
 | Tipo | Quem envia | Conteúdo |
 |---|---|---|
@@ -36,7 +36,6 @@ Texto JSON, em canal confiável e ordenado:
 | `recusa` | Anfitrião | Motivo |
 | `lacre` | Ambos | Lacre da frota e lacre do sorteio |
 | `sorteio` | Ambos | Número secreto do sorteio |
-| `preparo` | Defensor | Turno e lacre do número secreto do turno |
 | `ataque` | Atacante | Turno, ordens, número do atacante, se foi por tempo |
 | `resultado` | Defensor | Turno, efeito de cada ordem, número secreto do turno |
 | `desistir` | Ambos | Motivo: desistência, inatividade (R-44) ou queda (R-45) |
@@ -54,10 +53,9 @@ Anfitrião                                Convidado
    |<-------------- lacre ---------------->|   frotas travadas
    |<------------- sorteio --------------->|   define quem começa
    |                                       |
-   |<------------- preparo ----------------|   turno 1: anfitrião ataca
-   |-------------- ataque ---------------->|
+   |-------------- ataque ---------------->|   turno 1: anfitrião ataca
    |<------------ resultado ---------------|
-   |-------------- preparo --------------->|   turno 2: convidado ataca
+   |<------------- ataque -----------------|   turno 2: convidado ataca
    |                 ...                   |
    |<------------- revelar --------------->|
    |        (cada lado confere sozinho)    |
@@ -72,9 +70,9 @@ Exemplo de `ataque`:
   "numero": "9f2c...",
   "ordens": [
     { "navio": "porta_avioes", "acao": "bombardeio",
-      "alvo": { "tipo": "casa", "casa": { "l": 3, "c": 6 }, "o": "v" } },
+      "casa": { "l": 3, "c": 6 }, "giro": "v" },
     { "navio": "corveta", "acao": "padrao",
-      "alvo": { "tipo": "casa", "casa": { "l": 9, "c": 2 } } }
+      "casa": { "l": 9, "c": 2 } }
   ]
 }
 ```
@@ -96,6 +94,8 @@ Exemplo de `resultado`:
 }
 ```
 
+Campos de cada ordem: `giro` (`h` ou `v` no Bombardeio; sentido da corrida no Torpedo), `fragata` (posição entregue pelo Míssil) e `lacre` (posição do Escudo). `casa` é `null` no Pulso e no Escudo.
+
 Campos opcionais de cada efeito:
 
 - `detectadas`: casas marcadas por Radar e Sonar.
@@ -105,7 +105,7 @@ Campos opcionais de cada efeito:
 
 `primeiro` permite ao atacante calcular a própria energia (R-20). `boias` lista as que passaram a ser identificadas (R-17).
 
-**Pulso (R-31):** o turno seguinte é consumido sem troca de mensagens. Se o Pulso foi no turno 7, o 8 é pulado e o mesmo jogador ataca no 9, após um novo `preparo` do rival.
+**Pulso (R-31):** o turno seguinte é consumido sem troca de mensagens. Se o Pulso foi no turno 7, o 8 é pulado e o mesmo jogador ataca no 9.
 
 **Escudo (R-40):** a ordem leva só um lacre da posição. O rival sabe que existe um escudo, não onde.
 
@@ -117,13 +117,13 @@ Campos opcionais de cada efeito:
 
 - **Frota:** `SHA-256(JSON canônico da frota + sal)`. No JSON canônico, as peças vão em ordem alfabética de `id`, com campos na ordem `id`, `l`, `c`, `o` e sem espaços.
 - **Quem começa:** cada um lacra um número e depois o revela. O primeiro bit de `SHA-256(númeroAnfitrião + númeroConvidado + "inicio")` decide: 0 anfitrião, 1 convidado.
-- **Foguetes:** a semente é `SHA-256(número do defensor + número do atacante + turno)`. O defensor lacrou o dele no `preparo`, antes de ver o ataque, e o atacante enviou o seu sem conhecer o outro. Nenhum dos dois controla o sorteio.
+- **Foguetes:** a semente é `SHA-256(número do atacante + número do defensor)`. O do defensor já estava definido pelo sal lacrado no início, e o atacante envia o seu sem conhecer o outro. Nenhum dos dois controla o sorteio.
 - **Uso da semente:** para cada casa, na ordem da R-29, tomar 4 bytes de `SHA-256(semente + contador)` como inteiro e dividir por 2³². Abaixo de 0,30, a casa é atingida.
 
 ## 6. Relógio
 
 - O jogador da vez controla o próprio prazo, guardado como **horário final**, não como contagem. Aba em segundo plano ou página recarregada não dá tempo extra.
-- Cada turno tem 3 s de folga antes dos 60, para ver onde os tiros caíram.
+- Cada turno tem 5 s de folga antes dos 60, para ver onde os tiros caíram.
 - Ao zerar, o navegador envia `ataque` com `porTempo: true` e as ordens já miradas. Sem nenhuma, `ordens` vai vazio e a vez passa (R-11).
 - O rival mostra o tempo estimado. Se nada chegar em 75 s, exibe "aguardando rival"; só trata como queda se o `sinal` também parar.
 

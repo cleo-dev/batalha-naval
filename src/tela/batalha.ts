@@ -1,6 +1,9 @@
 import { vivosDe, type LanceDe } from '../partida/estado';
-import { LIMITE_TURNO_1, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, type NavioId } from '../regras/constantes';
+import { areaDe, percurso, SENTIDOS, type Giro, type Sentido } from '../regras/areas';
+import { ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, LIMITE_TURNO_1, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, type Acao, type NavioId } from '../regras/constantes';
 import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa } from '../regras/pecas';
+import { ordenar, type Efeito, type Ordem } from '../regras/salva';
+import type { Mira } from '../partida/partida';
 import { animarSalva, cronometrar } from './disparos';
 import { el } from './dom';
 import { imagemDaPeca } from './navios';
@@ -13,16 +16,47 @@ const PAUSA = 1_100; // para ver onde os tiros caíram antes de trocar o destaqu
 export function descreverLance({ autor, ordens, porTempo, resultado }: LanceDe, rival: string): string {
   const quem = autor === 'eu' ? 'Você' : rival;
   if (!ordens.length) return porTempo ? `${quem}: o tempo acabou sem mira.` : `${quem}: passou a vez.`;
-  const tiros = resultado.efeitos
+  const feitas = ordenar(ordens);
+  const comuns = resultado.efeitos
+    .filter((_e, n) => feitas[n]!.acao === 'padrao')
     .flatMap((e) => e.casas)
-    .map((c) => `${nomeDaCasa(c)} ${c.estado === 'acerto' ? 'acerto' : 'água'}`);
+    .map((c) => `${nomeDaCasa(c)} ${ESTADOS[c.estado]}`);
+  const especiais = resultado.efeitos.flatMap((e, n) => (feitas[n]!.acao === 'padrao' ? [] : [descreverEspecial(feitas[n]!, e)]));
+  const tiros = comuns.length ? [`${comuns.join(', ')}.`] : [];
+  const quebrou = resultado.efeitos.some((e) => e.escudoQuebrou) ? ['O escudo quebrou!'] : [];
   const afundados = resultado.efeitos.flatMap((e) => e.afundados).map((p) => `Afundou ${/^(fragata|corveta)$/.test(p.id) ? 'a' : 'o'} ${NOMES[p.id]}!`);
   const boias = resultado.boias.map((b) => `${nomeDaCasa(b)} era uma boia.`);
-  return [`${quem}: ${tiros.join(', ')}.`, ...afundados, ...boias].join(' ');
+  return [`${quem}:`, ...tiros, ...especiais, ...quebrou, ...afundados, ...boias].join(' ');
+}
+
+const ESTADOS = { acerto: 'acerto', agua: 'água', escudo: 'no escudo' };
+
+function descreverEspecial({ acao, casa, giro, fragata }: Ordem, efeito: Efeito): string {
+  const { nome } = ESPECIAIS[acao as Exclude<Acao, 'padrao'>];
+  if (acao === 'pulso') return `${nome}: o rival perde a vez.`;
+  if (acao === 'escudo') return 'Escudo erguido.';
+  if (efeito.detectadas) return `${nome} em ${nomeDaCasa(casa!)}: ${efeito.detectadas.length || 'nenhuma'} ${efeito.detectadas.length > 1 ? 'casas ocupadas' : 'casa ocupada'}.`;
+  if (efeito.revelados) {
+    const nomes = efeito.revelados.map((p) => NOMES[p.id].replace(/ \d$/, ''));
+    return `${nome} em ${nomeDaCasa(casa!)}: ${nomes.join(', ') || 'nada'}.`;
+  }
+  const conta = (estado: keyof typeof ESTADOS) => efeito.casas.filter((c) => c.estado === estado).length;
+  const partes = [`${conta('acerto')} ${conta('acerto') === 1 ? 'acerto' : 'acertos'}`];
+  if (conta('escudo')) partes.push(`${conta('escudo')} no escudo`);
+  const onde = acao === 'torpedo' ? nomeDaCasa(casaDe(percurso(casa!, giro as Sentido)[0]!)) : nomeDaCasa(casa!);
+  const exposta = fragata ? ` A Fragata está em ${nomeDaCasa(fragata)}.` : '';
+  if (efeito.parouEm === null) return `${nome} de ${onde}: não achou navio.`;
+  return `${nome} em ${onde}: ${partes.join(', ')}.${exposta}`;
 }
 
 export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   let selecionado: NavioId | null = null;
+  /** Ação escolhida para cada navio neste turno, com ou sem alvo. */
+  let escolhas = new Map<NavioId, Acao>();
+  let faixa: Giro = 'h';
+  let sentido: Sentido = 'direita';
+  /** Casa sob o ponteiro, para mostrar a área. */
+  let sobre: { tabuleiro: 'inimigo' | 'meu'; casa: Casa } | null = null;
   let lancesAnimados = -1;
   let turnoVisto = 0;
   let lancesVistos = 0;
@@ -34,9 +68,11 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   let atrasos: Map<number, number> | undefined;
   let interromper: (() => void) | undefined;
 
-  const inimigo = new Tabuleiro('Tabuleiro inimigo', { escolher: tocarInimigo });
+  const inimigo = new Tabuleiro('Tabuleiro inimigo', { escolher: tocarInimigo, passar: (casa) => passar('inimigo', casa) });
   const meu = new Tabuleiro('Seu tabuleiro', {
+    passar: (casa) => passar('meu', casa),
     escolher: (casa) => {
+      if (partida.minhaVez && selecionado && acaoDe(selecionado) === 'escudo') return mirar(casa);
       const peca = partida.frota.find((p) => casasDa(p).includes(indice(casa)));
       if (peca && vivosDe(partida.estado, 'eu').includes(peca.id as NavioId)) selecionar(peca.id as NavioId);
     },
@@ -60,15 +96,18 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   const botoes = NAVIOS.map((id, n) => {
     const alvo = el('span', { class: 'alvo' });
     const casco = el('span', { class: 'casco' });
+    const carga = el('i');
+    const energia = el('span', { class: 'energia' }, el('span', { class: 'trilho' }, carga), el('b'));
     const botao = el(
       'button',
       { type: 'button', class: 'navio', click: () => selecionar(id) },
       el('span', { class: 'nome' }, el('kbd', {}, String(n + 1)), ` ${NOMES[id]}`),
       el('img', { src: imagemDaPeca(id), alt: '', style: `width:${((TAMANHOS[id][1] + 0.7) / 6.7) * 84}%` }),
       casco,
+      energia,
       alvo,
     );
-    return { id, botao, alvo, casco };
+    return { id, botao, alvo, casco, carga, energia };
   });
 
   // Ajuste fino para dedo: o toque escolhe a casa, as setas corrigem, "Fixar" confirma.
@@ -90,12 +129,16 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     fixar,
   );
 
+  const acoes = el('div', { class: 'acoes', role: 'group', 'aria-label': 'Ação do navio' });
+  const selos = el('p', { class: 'selos' });
+
   const raiz = el(
     'div',
     { class: 'mesa batalha' },
-    el('header', { class: 'topo' }, el('div', {}, vez, recado), tempo, placar),
+    el('header', { class: 'topo' }, el('div', {}, vez, recado, selos), tempo, placar),
     inimigo.raiz,
     meu.raiz,
+    acoes,
     el('aside', { class: 'lateral' }, registro, el('div', { class: 'linha' }, trocar, vista, desistir, encerrar)),
     ajuste,
     el('footer', { class: 'barra' }, el('div', { class: 'navios' }, ...botoes.map((b) => b.botao)), atirar),
@@ -104,9 +147,83 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   const semMira = () => vivosDe(partida.estado, 'eu').find((id) => !partida.miras.has(id)) ?? null;
   const maximo = () => Math.min(vivosDe(partida.estado, 'eu').length, partida.estado.turno === 1 ? LIMITE_TURNO_1 : 6);
 
+  const acaoDe = (id: NavioId): Acao => escolhas.get(id) ?? partida.miras.get(id)?.acao ?? 'padrao';
+  const tipoDe = (acao: Acao) => (acao === 'padrao' ? 'casa' : ESPECIAIS[acao].mira);
+  const giroDe = (acao: Acao): Giro | undefined => ({ faixa, linha: sentido } as Partial<Record<string, Giro>>)[tipoDe(acao)];
+
   function selecionar(id: NavioId): void {
     selecionado = id;
+    if (partida.minhaVez) destaque = acaoDe(id) === 'escudo' ? 'meu' : 'inimigo';
     atualizar();
+  }
+
+  function escolherAcao(acao: Acao): void {
+    if (!selecionado || !partida.minhaVez) return;
+    const navio = selecionado;
+    if (partida.miras.get(navio)?.acao !== acao) partida.desmirar(navio);
+    escolhas.set(navio, acao);
+    cursor = null;
+    if (acao === 'pulso') return mirar({ l: 0, c: 0 });
+    selecionar(navio);
+  }
+
+  function girar(): void {
+    if (!selecionado) return;
+    const acao = acaoDe(selecionado);
+    if (tipoDe(acao) === 'faixa') faixa = faixa === 'h' ? 'v' : 'h';
+    else if (tipoDe(acao) === 'linha') sentido = SENTIDOS[(SENTIDOS.indexOf(sentido) + 1) % 4]!;
+    else return;
+    const mira = partida.miras.get(selecionado);
+    if (mira) partida.mirar(selecionado, mira.casa, acao, giroDe(acao));
+    atualizar();
+  }
+
+  function passar(tabuleiro: 'inimigo' | 'meu', casa: Casa): void {
+    sobre = { tabuleiro, casa };
+    if (selecionado && partida.minhaVez && acaoDe(selecionado) !== 'padrao') atualizar();
+  }
+
+  /** Onde o número da mira aparece: o torpedo é marcado na entrada do tabuleiro. */
+  const casaDaMira = ({ acao, casa, giro }: Mira): number | null =>
+    acao === 'pulso' || acao === 'escudo' ? null : acao === 'torpedo' ? percurso(casa, giro as Sentido)[0]! : indice(casa);
+
+  function areaEm(qual: 'inimigo' | 'meu'): Set<number> {
+    const daqui = (acao: Acao) => acao !== 'padrao' && acao !== 'pulso' && (acao === 'escudo') === (qual === 'meu');
+    const casas = [...partida.miras.values()].filter((m) => daqui(m.acao)).flatMap((m) => areaDe(m.acao, m.casa, m.giro));
+    const acao = selecionado && partida.minhaVez ? acaoDe(selecionado) : 'padrao';
+    const alvo = cursor !== null && qual === 'inimigo' ? casaDe(cursor) : sobre?.tabuleiro === qual ? sobre.casa : null;
+    if (alvo && daqui(acao) && !partida.miras.has(selecionado!)) casas.push(...areaDe(acao, alvo, giroDe(acao)));
+    return new Set(casas);
+  }
+
+  function desenharAcoes(): void {
+    if (!selecionado || !partida.minhaVez) {
+      acoes.replaceChildren(el('p', {}, partida.minhaVez ? 'Tudo mirado. Escolha um navio para mudar.' : 'Espere a sua vez.'));
+      return;
+    }
+    const atual = acaoDe(selecionado);
+    const energia = partida.energia[selecionado];
+    const lista: Acao[] = ['padrao', ...especiaisDe(selecionado)];
+    const botao = (acao: Acao, n: number) => {
+      const { nome, custo } = acao === 'padrao' ? { nome: 'Tiro comum', custo: 0 } : ESPECIAIS[acao];
+      const novo = el(
+        'button',
+        { type: 'button', class: 'acao', 'aria-pressed': String(atual === acao), click: () => escolherAcao(acao) },
+        el('kbd', {}, 'QWE'[n]!),
+        el('span', {}, nome),
+        el('b', {}, custo ? String(custo) : ''),
+      );
+      novo.disabled = energia < custo;
+      return novo;
+    };
+    const focado = [...acoes.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement);
+    const giravel = ['faixa', 'linha'].includes(tipoDe(atual));
+    acoes.replaceChildren(
+      ...lista.map(botao),
+      el('p', {}, atual === 'padrao' ? 'Atinge 1 casa.' : `${ESPECIAIS[atual].resumo}${atual === 'escudo' ? ' Escolha no seu tabuleiro.' : ''}`),
+      ...(giravel ? [el('button', { type: 'button', class: 'girar', click: girar }, 'Girar (R)')] : []),
+    );
+    if (focado >= 0) acoes.querySelectorAll('button')[focado]?.focus();
   }
 
   function destacar(qual: typeof destaque): void {
@@ -116,7 +233,11 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
 
   function tocarInimigo(casa: Casa): void {
     if (!partida.minhaVez) return;
-    const dono = [...partida.miras].find(([, c]) => indice(c) === indice(casa))?.[0];
+    const donos = [...partida.miras].filter(([, m]) => casaDaMira(m) === indice(casa)).map(([id]) => id);
+    // Clicar de novo desfaz a mira. Com um especial envolvido, a mesma casa aceita outro navio.
+    const dono = selecionado
+      ? donos.find((id) => id === selecionado || (acaoDe(id) === 'padrao' && acaoDe(selecionado!) === 'padrao'))
+      : donos[0];
     if (dono) {
       partida.desmirar(dono);
       selecionar(dono);
@@ -131,13 +252,15 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
   function mirar(casa: Casa): void {
     const navio = selecionado ?? semMira();
     if (!navio) return;
-    const problema = partida.mirar(navio, casa);
+    const acao = acaoDe(navio);
+    const problema = partida.mirar(navio, casa, acao, giroDe(acao));
     if (problema) {
       recado.textContent = problema;
       return;
     }
     cursor = null;
     selecionado = partida.miras.size < maximo() ? semMira() : null;
+    destaque = 'inimigo';
     atualizar();
   }
 
@@ -146,6 +269,7 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     if (estado.turno === turnoVisto) return;
     turnoVisto = estado.turno;
     cursor = null;
+    escolhas = new Map();
     selecionado = estado.vez === 'eu' ? semMira() : null;
     const proximo = estado.vez === 'eu' ? 'inimigo' : 'meu';
     clearTimeout(troca);
@@ -163,7 +287,7 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     atrasos = undefined;
     interromper?.();
     if (!lance || primeiraVez || movimentoReduzido.matches || document.hidden) return;
-    const salva = cronometrar(lance.resultado.efeitos);
+    const salva = cronometrar(lance.ordens, lance.resultado.efeitos);
     if (!salva.total) return;
 
     const meuTiro = lance.autor === 'eu';
@@ -203,9 +327,21 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
     vista.textContent = plana ? 'Vista isométrica' : 'Vista plana';
     trocar.textContent = destaque === 'meu' ? 'Ver o inimigo' : 'Ver o seu';
 
-    const numero = new Map([...miras].map(([id, casa]) => [indice(casa), String(NAVIOS.indexOf(id) + 1)]));
-    inimigo.atualizar({ ...quadroInimigo(estado), miras: numero, cursor, ativo: minhaVez, plana: plana || destaque !== 'inimigo', atrasos });
-    meu.atualizar({ ...meuQuadro(estado), plana: plana || destaque !== 'meu', atrasos });
+    const numero = new Map<number, string>();
+    for (const id of NAVIOS) {
+      const mira = miras.get(id);
+      const casa = mira ? casaDaMira(mira) : null;
+      if (casa !== null) numero.set(casa, [numero.get(casa), NAVIOS.indexOf(id) + 1].filter(Boolean).join('·'));
+    }
+    inimigo.atualizar({ ...quadroInimigo(estado), miras: numero, cursor, ativo: minhaVez, plana: plana || destaque !== 'inimigo', atrasos, area: areaEm('inimigo') });
+    meu.atualizar({ ...meuQuadro(estado), plana: plana || destaque !== 'meu', atrasos, area: areaEm('meu') });
+    desenharAcoes();
+    selos.textContent = [
+      estado.visao.escudo && `Escudo inimigo ativo: absorve mais ${estado.visao.escudo}`,
+      estado.defesa.escudo && `Seu escudo absorve mais ${estado.defesa.escudo.resta}`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
 
     vez.textContent = minhaVez ? 'Sua vez' : `Vez de ${rival()}`;
     document.title = minhaVez ? 'Sua vez · Batalha Naval' : 'Batalha Naval';
@@ -234,7 +370,7 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
       ),
     );
 
-    for (const { id, botao, alvo, casco } of botoes) {
+    for (const { id, botao, alvo, casco, carga, energia } of botoes) {
       const vivo = vivos.includes(id);
       const casas = casasDa(partida.frota.find((p) => p.id === id)!);
       const mira = miras.get(id);
@@ -242,9 +378,15 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
       botao.dataset.vivo = String(vivo);
       botao.setAttribute('aria-pressed', String(selecionado === id));
       const restam = casas.filter((i) => !estado.defesa.atingidas.has(i)).length;
-      casco.textContent = '■'.repeat(restam) + '□'.repeat(casas.length - restam);
-      casco.setAttribute('aria-label', `casco ${restam} de ${casas.length}`);
-      alvo.textContent = !vivo ? 'afundado' : mira ? nomeDaCasa(mira) : 'sem alvo';
+      casco.textContent = `Casco ${restam}/${casas.length}`;
+      const acao = acaoDe(id);
+      const apelido = acao === 'padrao' ? '' : ESPECIAIS[acao].nome.split(' ')[0]!;
+      const onde = mira && acao !== 'pulso' ? nomeDaCasa(mira.casa) : '';
+      alvo.textContent = !vivo ? 'afundado' : mira ? `${apelido} ${onde}`.trim() : apelido ? `${apelido}…` : 'sem alvo';
+      carga.style.width = `${(partida.energia[id] / ENERGIA_MAXIMA) * 100}%`;
+      energia.lastElementChild!.textContent = String(partida.energia[id]);
+      energia.setAttribute('aria-label', `energia ${partida.energia[id]}`);
+      energia.dataset.pode = String(vivo && especiaisDe(id).some((x) => ESPECIAIS[x].custo <= partida.energia[id]));
       alvo.dataset.mira = String(!!mira);
     }
 
@@ -283,6 +425,11 @@ export function telaBatalha({ partida, rival, conectado }: Contexto): Vista {
       if (evento.key === 'Enter' && evento.ctrlKey && partida.miras.size) {
         evento.preventDefault();
         partida.atirar();
+      } else if ('qwe'.includes(evento.key.toLowerCase()) && evento.key && !evento.ctrlKey && selecionado) {
+        const acao = (['padrao', ...especiaisDe(selecionado)] as const)['qwe'.indexOf(evento.key.toLowerCase())];
+        if (acao && (acao === 'padrao' || ESPECIAIS[acao].custo <= partida.energia[selecionado])) escolherAcao(acao);
+      } else if (evento.key.toLowerCase() === 'r' && !evento.ctrlKey) {
+        girar();
       } else if (id && !evento.ctrlKey && partida.minhaVez && vivosDe(partida.estado, 'eu').includes(id)) {
         selecionar(id);
       }

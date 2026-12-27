@@ -1,7 +1,8 @@
 import { expect } from 'vitest';
 import { Partida, type Salvo } from '../src/partida/partida';
 import { escreverMensagem, lerMensagem, type Mensagem } from '../src/rede/protocolo';
-import { NAVIOS } from '../src/regras/constantes';
+import { SENTIDOS, type Giro } from '../src/regras/areas';
+import { ESPECIAIS, especiaisDe, NAVIOS, TOTAL_CASAS } from '../src/regras/constantes';
 import { casaDe } from '../src/regras/pecas';
 import { sorteador } from './apoio';
 
@@ -13,6 +14,7 @@ export class Mesa {
   memoria: string[] = [];
   enviado: string[][] = [[], []];
   lados: Partida[] = [];
+  usados = new Set<string>();
   /** Permite adulterar o que sai de um lado. */
   adulterar: (lado: number, m: Mensagem) => Mensagem = (_l, m) => m;
 
@@ -82,7 +84,16 @@ export class Mesa {
     const p = this.lados[lado]!;
     for (const navio of NAVIOS) {
       const livres = p.estado.visao.marcas.flatMap((m, i) => (m ? [] : [i]));
-      p.mirar(navio, casaDe(livres[Math.floor(this.acaso() * livres.length)]!));
+      const pagaveis = especiaisDe(navio).filter((id) => p.energia[navio] >= ESPECIAIS[id].custo);
+      const acao = pagaveis[Math.floor(this.acaso() * pagaveis.length * 2)] ?? 'padrao';
+      if (acao === 'padrao') {
+        p.mirar(navio, casaDe(livres[Math.floor(this.acaso() * livres.length)]!));
+        continue;
+      }
+      this.usados.add(acao);
+      const { mira } = ESPECIAIS[acao];
+      const giros: Giro[] = mira === 'linha' ? [...SENTIDOS] : mira === 'faixa' ? ['h', 'v'] : [];
+      p.mirar(navio, casaDe(Math.floor(this.acaso() * TOTAL_CASAS)), acao, giros[Math.floor(this.acaso() * giros.length)]);
     }
   }
 
@@ -116,6 +127,7 @@ export const mesa = (semente = 7) => new Mesa(sorteador(semente));
 
 /** T-40 e T-41: partidas inteiras, com mensagens repetidas de vez em quando. */
 export function simularRepeticoes(de: number, ate: number): void {
+  const usados = new Set<string>();
   for (let s = de; s < ate; s++) {
     const m = mesa(s).comecar();
     m.jogarAteOFim(() => {
@@ -124,7 +136,9 @@ export function simularRepeticoes(de: number, ate: number): void {
     });
     m.conferirIguais();
     expect(m.lados.map((p) => p.estado.conferencia)).toEqual([[], []]);
+    for (const id of m.usados) usados.add(id);
   }
+  expect(usados.size).toBe(12); // todos os especiais apareceram
 }
 
 /** T-42: quedas e páginas recarregadas em pontos aleatórios, inclusive entre ataque e resultado. */

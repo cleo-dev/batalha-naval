@@ -4,8 +4,8 @@ import { el } from './dom';
 import { retrato } from './navios';
 import { centroDaPeca, emOrdemDeFundo, type Ponto } from './projecao';
 
-export type MarcaVisual = 'agua' | 'acerto' | 'afundado' | 'boia';
-export type PecaVisual = { peca: Peca; estado: 'inteira' | 'afundada' | 'valida' | 'invalida' };
+export type MarcaVisual = 'agua' | 'acerto' | 'afundado' | 'boia' | 'detectada' | 'livre';
+export type PecaVisual = { peca: Peca; estado: 'inteira' | 'afundada' | 'valida' | 'invalida' | 'revelada' };
 /** Quanto falta, em ms, para o tiro cair em cada casa. */
 export type Atrasos = ReadonlyMap<number, number>;
 export type Quadro = {
@@ -19,9 +19,11 @@ export type Quadro = {
   atrasos?: Atrasos;
   /** Casas da área do tiro em preparo. */
   area?: ReadonlySet<number>;
+  /** Casas protegidas pelo próprio escudo. */
+  escudo?: ReadonlySet<number>;
 };
 
-const DITOS: Record<MarcaVisual, string> = { agua: 'água', acerto: 'acerto', afundado: 'navio afundado', boia: 'boia' };
+const DITOS: Record<MarcaVisual, string> = { agua: 'água', acerto: 'acerto', afundado: 'navio afundado', boia: 'boia', detectada: 'algo detectado', livre: 'sem navio' };
 const SETAS: Record<string, [number, number]> = {
   ArrowUp: [-1, 0],
   ArrowDown: [1, 0],
@@ -113,7 +115,7 @@ export class Tabuleiro {
     if (mover) this.casas[i]!.focus();
   }
 
-  atualizar({ marcas, pecas, miras, cursor = null, ativo = false, plana = false, atrasos, area }: Quadro): void {
+  atualizar({ marcas, pecas, miras, cursor = null, ativo = false, plana = false, atrasos, area, escudo }: Quadro): void {
     this.raiz.classList.toggle('ativo', ativo);
     this.raiz.classList.toggle('plana', plana);
     const primeira = !this.marcas.length;
@@ -122,7 +124,7 @@ export class Tabuleiro {
       const mira = miras?.get(i);
       if (marca) {
         // Só o que acabou de chegar é animado, quando o tiro cai.
-        if (!primeira && !this.marcas[i]) {
+        if (!primeira && this.marcas[i] !== marca) {
           casa.classList.add('nova');
           casa.style.setProperty('--atraso', `${atrasos?.get(i) ?? 0}ms`);
         }
@@ -135,7 +137,8 @@ export class Tabuleiro {
       else delete casa.dataset.mira;
       casa.classList.toggle('cursor', cursor === i);
       casa.classList.toggle('area', !!area?.has(i));
-      const dito = [nomeDaCasa(casaDe(i)), marca && DITOS[marca], mira && `na mira do navio ${mira}`].filter(Boolean).join(', ');
+      casa.classList.toggle('escudo', !!escudo?.has(i));
+      const dito = [nomeDaCasa(casaDe(i)), marca && DITOS[marca], mira && `na mira do navio ${mira}`, escudo?.has(i) && 'sob escudo'].filter(Boolean).join(', ');
       if (casa.getAttribute('aria-label') !== dito) casa.setAttribute('aria-label', dito);
     }
     this.marcas = [...marcas];

@@ -87,7 +87,7 @@ describe('partida entre dois lados', () => {
     m.agora += 3_000;
     m.ligar();
     expect(m.lados[lado]!.restante).toBe(TEMPO_TURNO + FOLGA - 43_000);
-    expect(m.lados[lado]!.miras.get('corveta')).toEqual(casaDe(9));
+    expect(m.lados[lado]!.miras.get('corveta')).toEqual({ acao: 'padrao', casa: casaDe(9) });
 
     m.cair();
     m.agora += 100_000;
@@ -165,7 +165,7 @@ describe('partida entre dois lados', () => {
     const turno = mentira.lados[0]!.estado.turno;
     mentira.adulterar = (lado, m) =>
       lado === 1 && m.tipo === 'resultado' && m.dados.turno === turno
-        ? { ...m, dados: { ...m.dados, efeitos: m.dados.efeitos.map((e) => ({ ...e, casas: e.casas.map((c) => ({ ...c, estado: 'agua' as const })) })) } }
+        ? { ...m, dados: { ...m.dados, efeitos: m.dados.efeitos.map((e) => ({ ...e, casas: e.casas.map(({ l, c }) => ({ l, c, estado: 'agua' as const })) })) } }
         : m;
     mentira.lados[0]!.mirar('fragata', alvo);
     mentira.lados[0]!.atirar();
@@ -179,8 +179,76 @@ describe('partida entre dois lados', () => {
     const m = mesa().comecar();
     const vez = m.daVez;
     const seq = (JSON.parse(m.memoria[vez]!) as Salvo).eventos.filter((e) => e.de === 'rival').length + 1;
-    m.lados[vez]!.receber({ v: 2, seq, tipo: 'ataque', dados: { turno: 1, porTempo: false, ordens: [] } });
+    m.lados[vez]!.receber({ v: 3, seq, tipo: 'ataque', dados: { turno: 1, porTempo: false, numero: '0'.repeat(64), ordens: [] } });
     expect(m.lados[vez]!.estado.fim).toEqual({ vencedor: null, motivo: 'invalida' });
+  });
+
+  /** Dá energia aos dois lados sem jogar vários turnos; a conferência acusaria, então não vai até o fim. */
+  const energizar = (m: ReturnType<typeof mesa>) => {
+    for (const p of m.lados) for (const id of NAVIOS) p.estado.energia[id] = 1000;
+  };
+
+  it('T-24: o Pulso pula o turno do rival, que não ganha o bônus da espera', () => {
+    const m = mesa().comecar();
+    const eu = m.lados[m.daVez]!;
+    const rival = m.lados[1 - m.daVez]!;
+    energizar(m);
+    for (const id of NAVIOS) rival.estado.energia[id] = 0;
+    expect(eu.mirar('porta_avioes', casaDe(0), 'pulso')).toBeNull();
+    eu.atirar();
+    m.entregar();
+    expect([eu.minhaVez, rival.minhaVez, eu.estado.turno, rival.estado.turno]).toEqual([true, false, 3, 3]);
+    expect(eu.energia.porta_avioes).toBe(0);
+    expect(Object.values(rival.energia)).toEqual([0, 0, 0, 0, 0, 0]);
+    eu.atirar();
+    m.entregar();
+    expect(rival.minhaVez).toBe(true);
+  });
+
+  it('T-32: escudo não cobre a Corveta, sobrevive à recarga e o segundo substitui o primeiro', () => {
+    const m = mesa().comecar();
+    const lado = m.daVez;
+    energizar(m);
+    const eu = m.lados[lado]!;
+    const corveta = eu.frota.find((p) => p.id === 'corveta')!;
+    expect(eu.mirar('corveta', corveta, 'escudo')).toBe('O escudo não pode cobrir a própria Corveta.');
+    const longe = { l: corveta.l > 6 ? 2 : 11, c: 5 };
+    expect(eu.mirar('corveta', longe, 'escudo')).toBeNull();
+    eu.atirar();
+    m.entregar();
+    expect(eu.estado.defesa.escudo).toMatchObject({ resta: 5 });
+    expect(m.lados[1 - lado]!.estado.visao.escudo).toBe(5);
+    expect(m.enviado[lado]!.at(-1)).not.toContain(`"l":${longe.l},"c":5`);
+
+    const rival = m.lados[1 - lado]!;
+    rival.mirar('fragata', longe);
+    rival.atirar();
+    m.entregar();
+    expect(rival.estado.lances.at(-1)!.resultado.efeitos[0]!.casas[0]!.estado).toBe('escudo');
+    expect(rival.estado.visao.marcas[longe.l * 14 + 5]).toBeNull();
+    expect(eu.estado.defesa.escudo!.resta).toBe(4);
+
+    eu.estado.energia.corveta = 1000;
+    expect(eu.mirar('corveta', { l: longe.l, c: 9 }, 'escudo')).toBeNull();
+    eu.atirar();
+    m.entregar();
+    expect(eu.estado.defesa.escudo).toMatchObject({ resta: 5 });
+    expect(eu.estado.defesa.escudo!.casas).toContain(longe.l * 14 + 9);
+  });
+
+  it('T-14 (partida): especial sem energia é recusado, e a conferência acusa quem burlar', () => {
+    const m = mesa().comecar();
+    const lado = m.daVez;
+    const eu = m.lados[lado]!;
+    expect(eu.mirar('cruzador', casaDe(50), 'artilharia')).toBe('Energia insuficiente.');
+    eu.estado.energia.cruzador = 50;
+    expect(eu.mirar('cruzador', casaDe(50), 'artilharia')).toBeNull();
+    eu.atirar();
+    m.entregar();
+    eu.desistir();
+    m.entregar();
+    expect(m.lados[1 - lado]!.estado.conferencia).toEqual([1]);
+    expect(eu.estado.conferencia).toEqual([]);
   });
 
   it('T-47: nada do que é enviado antes do fim mostra posição ainda não descoberta', () => {
@@ -196,11 +264,11 @@ describe('partida entre dois lados', () => {
         if (tipo === 'revelar') break;
         expect(texto).not.toMatch(/"sal"/);
         if (tipo !== 'resultado') {
-          expect(texto).not.toMatch(/"id"/);
+          if (!texto.includes('"missil"')) expect(texto).not.toMatch(/"id"/); // o Míssil entrega a Fragata (R-37)
           continue;
         }
         for (const e of dados.efeitos) {
-          for (const c of e.casas) abertas.add(c.l * 14 + c.c);
+          for (const c of e.casas) if (c.estado !== 'escudo') abertas.add(c.l * 14 + c.c);
           for (const p of e.afundados) expect(casasDa(p).every((i) => abertas.has(i))).toBe(true);
         }
         for (const b of dados.boias) expect(abertas.has(b.l * 14 + b.c)).toBe(true);

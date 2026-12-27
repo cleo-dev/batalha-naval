@@ -28,9 +28,12 @@ export function telaFim({ partida, rival, sair }: Contexto): Vista {
   const venci = fim?.vencedor === 'eu';
 
   const conta = (autor: Autor) => {
-    const casas = lances.filter((x) => x.autor === autor).flatMap((x) => x.resultado.efeitos.flatMap((e) => e.casas));
+    const casas = lances
+      .filter((x) => x.autor === autor)
+      .flatMap((x) => x.resultado.efeitos.flatMap((e) => e.casas))
+      .filter((c) => c.estado !== 'escudo');
     const acertos = casas.filter((c) => c.estado === 'acerto').length;
-    return `${acertos} de ${casas.length} tiros${casas.length ? ` (${Math.round((acertos / casas.length) * 100)}%)` : ''}`;
+    return `${acertos} de ${casas.length} casas${casas.length ? ` (${Math.round((acertos / casas.length) * 100)}%)` : ''}`;
   };
 
   const raiz = el(

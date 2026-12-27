@@ -1,4 +1,4 @@
-import type { Peca } from '../regras/pecas';
+import type { Casa, Peca } from '../regras/pecas';
 
 // SHA-256 síncrono (FIPS 180-4). A Web Crypto só oferece a versão assíncrona, o que deixaria a partida
 // em estados intermediários ao salvar e retomar. Conferido contra a implementação do Node nos testes.
@@ -63,4 +63,22 @@ export function lacrarFrota(frota: readonly Peca[], sal: string): string {
     .sort((a, b) => (a.id < b.id ? -1 : 1))
     .map(({ id, l, c, o }) => ({ id, l, c, o }));
   return sha256(JSON.stringify(canonica) + sal);
+}
+
+/** O número secreto de quem defende em cada turno. Sai do sal já lacrado: não dá para escolher depois. */
+export const numeroDoTurno = (sal: string, turno: number): string => sha256(`turno:${turno}:${sal}`);
+
+/** O rival sabe que há um escudo, não onde; a posição é conferida no fim. */
+export const lacrarEscudo = ({ l, c }: Casa, turno: number, sal: string): string =>
+  sha256(`escudo:${turno}:${l}:${c}:${sal}`);
+
+/** Sorteio que os dois lados repetem: nenhum conhece a semente inteira antes do ataque. */
+export function acasoDe(semente: string): () => number {
+  let bloco = '';
+  let n = 0;
+  return () => {
+    if (n % 8 === 0) bloco = sha256(`${semente}:${n / 8}`);
+    const inicio = (n++ % 8) * 8;
+    return Number.parseInt(bloco.slice(inicio, inicio + 8), 16) / 2 ** 32;
+  };
 }

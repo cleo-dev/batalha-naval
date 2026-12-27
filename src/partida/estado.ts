@@ -1,16 +1,22 @@
 // O estado da partida é sempre o resultado de aplicar, em ordem, as mensagens trocadas.
 // Por isso, salvar e retomar é só guardar e reaplicar a lista.
 
-import { lacrarFrota, sha256 } from '../rede/lacre';
-import type { MensagemJogo, MotivoDesistencia } from '../rede/protocolo';
+import { acasoDe, lacrarEscudo, lacrarFrota, numeroDoTurno, sha256 } from '../rede/lacre';
+import type { EscudoRevelado, MensagemJogo, MotivoDesistencia } from '../rede/protocolo';
 import { divergencias, type Lance } from '../regras/auditoria';
-import { NAVIOS, TOTAL_CASAS } from '../regras/constantes';
+import { NAVIOS, TIROS_DO_ESCUDO } from '../regras/constantes';
+import { aposAtacar, aposDefender, semEnergia, type Energia } from '../regras/energia';
 import type { Peca } from '../regras/pecas';
 import {
+  casasDoEscudo,
+  erguerEscudo,
   naviosVivos,
+  novaDefesa,
+  novaVisao,
   ordensValidas,
   registrar,
   resolver,
+  verPeca,
   type Defesa,
   type Ordem,
   type Visao,
@@ -18,8 +24,9 @@ import {
 
 export type Autor = 'eu' | 'rival';
 export type Fase = 'posicionando' | 'sorteando' | 'batalha' | 'fim';
-export type Segredos = { frota: Peca[]; sal: string; numero: string };
-export type LanceDe = Lance & { autor: Autor; porTempo: boolean };
+export type Segredos = { frota: Peca[]; sal: string; numero: string; escudos: EscudoRevelado[] };
+/** `numeros`: o secreto de quem atacou e o de quem defendeu, que juntos fazem o sorteio dos Foguetes. */
+export type LanceDe = Lance & { autor: Autor; porTempo: boolean; numeros: [ataque: string, defesa: string] };
 export type MotivoFim = 'frota' | 'invalida' | MotivoDesistencia;
 
 export type Estado = {
@@ -31,9 +38,11 @@ export type Estado = {
   primeiro: Autor | null;
   turno: number;
   vez: Autor | null;
-  pendente: { autor: Autor; ordens: Ordem[]; porTempo: boolean } | null;
+  pendente: { autor: Autor; ordens: Ordem[]; porTempo: boolean; numero: string } | null;
   defesa: Defesa;
   visao: Visao;
+  /** Só a minha: a do rival é secreta (R-25). */
+  energia: Energia;
   vazios: Record<Autor, number>;
   lances: LanceDe[];
   fim: { vencedor: Autor | null; motivo: MotivoFim } | null;
@@ -57,8 +66,9 @@ export function novaPartida(numero = 1, primeiro: Autor | null = null): Estado {
     turno: 0,
     vez: null,
     pendente: null,
-    defesa: { frota: [], atingidas: new Set() },
-    visao: { marcas: Array(TOTAL_CASAS).fill(null), afundados: [], boias: [] },
+    defesa: novaDefesa(),
+    visao: novaVisao(),
+    energia: semEnergia(),
     vazios: { eu: 0, rival: 0 },
     lances: [],
     fim: null,
@@ -76,10 +86,11 @@ function terminar(e: Estado, vencedor: Autor | null, motivo: MotivoFim): void {
   e.fim = { vencedor, motivo };
 }
 
-function passarVez(e: Estado): void {
+function passarVez(e: Estado, pulso: boolean): void {
   e.pendente = null;
-  e.vez = outro(e.vez!);
-  e.turno += 1;
+  // R-31: o turno do rival é pulado e quem usou o Pulso joga de novo.
+  if (!pulso) e.vez = outro(e.vez!);
+  e.turno += pulso ? 2 : 1;
 }
 
 /** Navios que o autor ainda tem, segundo o que este lado sabe. */
@@ -92,7 +103,7 @@ const jaAtingida = (e: Estado, alvoDe: Autor) => (i: number) =>
   alvoDe === 'eu' ? e.defesa.atingidas.has(i) : e.visao.marcas[i] !== null;
 
 export function ordensPermitidas(e: Estado, autor: Autor, ordens: readonly Ordem[]): boolean {
-  return ordensValidas(ordens, e.turno, vivosDe(e, autor), jaAtingida(e, outro(autor)));
+  return ordensValidas(ordens, e.turno, vivosDe(e, autor), jaAtingida(e, outro(autor)), autor === 'eu' ? e.energia : null);
 }
 
 /**
@@ -109,7 +120,7 @@ export function aplicar(
   const invalida = () => (terminar(e, null, 'invalida'), e);
 
   if (mensagem.tipo === 'desistir') return desistir(e, autor, mensagem.dados.motivo);
-  if (mensagem.tipo === 'revelar') return revelar(e, autor, mensagem.dados.frota, mensagem.dados.sal);
+  if (mensagem.tipo === 'revelar') return revelar(e, autor, mensagem.dados);
   if (mensagem.tipo === 'revanche') {
     if (e.fase !== 'fim') return invalida();
     e.revanche[autor] = true;
@@ -144,26 +155,41 @@ export function aplicar(
       return e;
     }
     case 'ataque': {
-      const { turno, ordens, porTempo } = mensagem.dados;
+      const { turno, ordens, porTempo, numero } = mensagem.dados;
       if (e.fase !== 'batalha' || e.vez !== autor || e.pendente || turno !== e.turno) return invalida();
       if (!ordensPermitidas(e, autor, ordens)) return invalida();
-      e.pendente = { autor, ordens, porTempo };
+      e.pendente = { autor, ordens, porTempo, numero };
+      for (const { acao, fragata } of ordens) {
+        if (acao === 'escudo' && autor === 'rival') e.visao.escudo = TIROS_DO_ESCUDO;
+        if (acao === 'escudo' && autor === 'eu') {
+          const posicao = e.segredos?.escudos.find((x) => x.turno === turno);
+          const casas = posicao && casasDoEscudo(e.defesa.frota, posicao);
+          if (!casas) return invalida();
+          erguerEscudo(e.defesa, casas);
+        }
+        if (fragata && autor === 'rival') verPeca(e.visao, fragata);
+      }
       return e;
     }
     case 'resultado': {
-      const { turno, ...resultado } = mensagem.dados;
+      const { turno, numero, ...resultado } = mensagem.dados;
       const { pendente } = e;
       if (e.fase !== 'batalha' || !pendente || pendente.autor === autor || turno !== e.turno) return invalida();
       // O meu próprio resultado já foi aplicado à defesa ao ser calculado aqui, inclusive ao retomar.
+      const atingidasAntes = new Set(e.defesa.atingidas);
+      const acaso = acasoDe(pendente.numero + numero);
       const certo =
         autor === 'eu'
-          ? JSON.stringify(resolver(e.defesa, pendente.ordens)) === JSON.stringify(resultado)
-          : registrar(e.visao, pendente.ordens, resultado);
+          ? JSON.stringify(resolver(e.defesa, pendente.ordens, acaso)) === JSON.stringify(resultado)
+          : registrar(e.visao, pendente.ordens, resultado, acaso);
       if (!certo) return invalida();
-      e.lances.push({ turno, autor: pendente.autor, porTempo: pendente.porTempo, ordens: pendente.ordens, resultado });
+      const { ordens, porTempo } = pendente;
+      e.lances.push({ turno, autor: pendente.autor, porTempo, ordens, resultado, numeros: [pendente.numero, numero] });
+      if (autor === 'eu') aposDefender(e.energia, e.defesa.frota, atingidasAntes, resultado.efeitos);
+      else aposAtacar(e.energia, turno, vivosDe(e, 'eu'), ordens, resultado.efeitos);
       e.vazios[pendente.autor] = pendente.porTempo && !pendente.ordens.length ? e.vazios[pendente.autor] + 1 : 0;
       if (resultado.fim) terminar(e, pendente.autor, 'frota');
-      else passarVez(e);
+      else passarVez(e, ordens.some((o) => o.acao === 'pulso'));
       return e;
     }
   }
@@ -179,15 +205,34 @@ function desistir(e: Estado, autor: Autor, motivo: MotivoDesistencia): Estado {
   return e;
 }
 
-function revelar(e: Estado, autor: Autor, frota: Peca[], sal: string): Estado {
+function revelar(
+  e: Estado,
+  autor: Autor,
+  { frota, sal, escudos }: { frota: Peca[]; sal: string; escudos: EscudoRevelado[] },
+): Estado {
   if (e.fase !== 'fim') return terminar(e, null, 'invalida'), e;
   if (autor === 'eu') {
     e.revelei = true;
     return e;
   }
   e.frotaRival = frota;
-  const lacreCerto = lacrarFrota(frota, sal) === e.lacres.rival?.frota;
-  e.conferencia = lacreCerto ? divergencias(frota, e.lances.filter((x) => x.autor === 'eu')) : [0];
+  if (lacrarFrota(frota, sal) !== e.lacres.rival?.frota) {
+    e.conferencia = [0];
+    return e;
+  }
+  const lances = e.lances.map((x) => ({ ...x, doRival: x.autor === 'rival', acaso: acasoDe(x.numeros.join('')) }));
+  const turnos = divergencias(frota, new Map(escudos.map((x) => [x.turno, { l: x.l, c: x.c }])), lances);
+  // O número de cada turno e a posição de cada escudo têm de sair do sal lacrado no começo.
+  for (const { turno, autor: de, ordens, numeros } of e.lances) {
+    const escudo = ordens.find((o) => o.acao === 'escudo');
+    const posicao = escudos.find((x) => x.turno === turno);
+    const falso =
+      de === 'eu'
+        ? numeros[1] !== numeroDoTurno(sal, turno)
+        : !!escudo && (!posicao || lacrarEscudo(posicao, turno, sal) !== escudo.lacre);
+    if (falso && !turnos.includes(turno)) turnos.push(turno);
+  }
+  e.conferencia = turnos.sort((a, b) => a - b);
   return e;
 }
 
@@ -196,12 +241,15 @@ export function reagir(e: Estado): MensagemJogo | null {
   if (e.fase === 'sorteando' && e.segredos && !e.sorteios.eu) {
     return { tipo: 'sorteio', dados: { numero: e.segredos.numero } };
   }
-  if (e.pendente?.autor === 'rival') {
-    const copia: Defesa = { frota: e.defesa.frota, atingidas: new Set(e.defesa.atingidas) };
-    return { tipo: 'resultado', dados: { turno: e.turno, ...resolver(copia, e.pendente.ordens) } };
+  if (e.pendente?.autor === 'rival' && e.segredos) {
+    const { frota, atingidas, escudo } = e.defesa;
+    const copia: Defesa = { frota, atingidas: new Set(atingidas), escudo: escudo && { ...escudo } };
+    const numero = numeroDoTurno(e.segredos.sal, e.turno);
+    const resultado = resolver(copia, e.pendente.ordens, acasoDe(e.pendente.numero + numero));
+    return { tipo: 'resultado', dados: { turno: e.turno, numero, ...resultado } };
   }
   if (e.fase === 'fim' && e.segredos && !e.revelei) {
-    return { tipo: 'revelar', dados: { frota: e.segredos.frota, sal: e.segredos.sal } };
+    return { tipo: 'revelar', dados: { frota: e.segredos.frota, sal: e.segredos.sal, escudos: e.segredos.escudos } };
   }
   return null;
 }

@@ -44,21 +44,28 @@ export function alternarVista(): void {
   }
 }
 
+const esperas = new WeakMap<HTMLButtonElement, ReturnType<typeof setTimeout>>();
+
 /** Botão que pede um segundo clique antes de fazer algo sem volta. */
 export function confirmarNoBotao(botao: HTMLButtonElement, pergunta: string, fazer: () => void): void {
+  clearTimeout(esperas.get(botao)); // a espera de um pedido anterior não pode cancelar este
   if (botao.dataset.confirma) {
+    botao.textContent = botao.dataset.confirma;
     delete botao.dataset.confirma;
     fazer();
     return;
   }
   const texto = botao.textContent;
-  botao.dataset.confirma = 'sim';
+  botao.dataset.confirma = texto;
   botao.textContent = pergunta;
-  setTimeout(() => {
-    if (!botao.dataset.confirma) return;
-    delete botao.dataset.confirma;
-    botao.textContent = texto;
-  }, 3_000);
+  esperas.set(
+    botao,
+    setTimeout(() => {
+      if (!botao.dataset.confirma) return;
+      delete botao.dataset.confirma;
+      botao.textContent = texto;
+    }, 3_000),
+  );
 }
 
 export function relogio(ms: number | null, teto: number): string {

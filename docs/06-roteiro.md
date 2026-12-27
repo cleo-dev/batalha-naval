@@ -40,10 +40,10 @@ Pode andar junto com a etapa 2.
 
 ## Etapa 4 · Energia e especiais
 
-- [ ] Energia (R-18 a R-25) e áreas (R-26 a R-29).
-- [ ] Ataques: Artilharia, Artilharia Pesada, Bombardeio, Foguetes, Míssil, Cargas e Torpedo.
-- [ ] Informação: Radar, Sonar e Satélite.
-- [ ] Escudo e Pulso.
+- [x] Energia (R-18 a R-25) e áreas (R-26 a R-29).
+- [x] Ataques: Artilharia, Artilharia Pesada, Bombardeio, Foguetes, Míssil, Cargas e Torpedo.
+- [x] Informação: Radar, Sonar e Satélite.
+- [x] Escudo e Pulso.
 
 **Pronto quando:** T-14 a T-33 passarem e os 12 especiais tiverem sido usados em partida real.
 

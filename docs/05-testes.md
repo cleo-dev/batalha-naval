@@ -67,7 +67,9 @@
 - **T-52** Deixar o tempo zerar com e sem miras.
 - **T-53** Partida completa só pelo teclado.
 - **T-54** Vista plana em tela de 360 px: mirar, ajustar na lupa e fixar.
-- **T-55** Verificação automática de acessibilidade em todas as telas.
+- **T-55** Com animação, o resultado só aparece quando o tiro cai.
+- **T-56** Os 12 especiais em uma partida real, com recarga no meio e conferência certa.
+- **T-57** (etapa 5) Verificação automática de acessibilidade em todas as telas.
 
 ## 5. Manual, antes de cada versão
 

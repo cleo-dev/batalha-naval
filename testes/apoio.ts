@@ -1,4 +1,5 @@
-import type { NavioId, PecaId } from '../src/regras/constantes';
+import type { Giro } from '../src/regras/areas';
+import { ESPECIAIS, type EspecialId, type NavioId, type PecaId } from '../src/regras/constantes';
 import type { Peca } from '../src/regras/pecas';
 import type { Ordem } from '../src/regras/salva';
 
@@ -31,5 +32,14 @@ export const FROTA: Peca[] = [
 export const ordem = (navio: NavioId, l: number, c: number): Ordem => ({
   navio,
   acao: 'padrao',
-  alvo: { tipo: 'casa', casa: { l, c } },
+  casa: { l, c },
+});
+
+/** Ordem de um especial sobre uma casa. */
+export const especial = (acao: EspecialId, l: number, c: number, giro?: Giro): Ordem => ({
+  navio: ESPECIAIS[acao].navio,
+  acao,
+  casa: { l, c },
+  ...(giro && { giro }),
+  ...(acao === 'missil' && { fragata: FROTA[3]! }),
 });

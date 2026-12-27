@@ -3,7 +3,6 @@ import {
   CHANCE_FOGUETE,
   custoDe,
   ESPECIAIS,
-  LIMITE_TURNO_1,
   NAVIOS,
   TIROS_DO_ESCUDO,
   TOTAL_CASAS,
@@ -81,15 +80,13 @@ export function ordemBemFormada({ navio, acao, casa, giro, fragata, lacre }: Ord
   return mira === 'nenhum' || mira === 'proprio' ? casa === null : !!casa && dentro(casa);
 }
 
-/** R-08, R-09, R-15 e R-18. A energia do rival não é conhecida: fica para a conferência final. */
+/** R-09, R-15 e R-18. A energia do rival não é conhecida: fica para a conferência final. */
 export function ordensValidas(
   ordens: readonly Ordem[],
-  turno: number,
   vivos: readonly NavioId[],
   jaAtingida: (i: number) => boolean,
   energia: Energia | null,
 ): boolean {
-  if (turno === 1 && ordens.length > LIMITE_TURNO_1) return false;
   if (new Set(ordens.map((o) => o.navio)).size !== ordens.length) return false;
   const comuns = ordens.filter((o) => o.acao === 'padrao' && o.casa).map((o) => indice(o.casa!));
   if (new Set(comuns).size !== comuns.length || comuns.some(jaAtingida)) return false;

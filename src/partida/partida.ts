@@ -6,7 +6,6 @@ import {
   AUSENCIA_MAXIMA,
   custoDe,
   ESPECIAIS,
-  LIMITE_TURNO_1,
   TEMPO_POSICIONAR,
   TEMPO_TURNO,
   VAZIOS_PARA_ENCERRAR,
@@ -20,13 +19,13 @@ import { casasDoEscudo, type Ordem } from '../regras/salva';
 import { aplicar, casaLivre, novaPartida, ordensPermitidas, reagir, vivosDe, type Autor, type Estado, type Segredos } from './estado';
 
 /** Tempo dado antes do relógio para ver o resultado do turno anterior. */
-export const FOLGA = 5_000;
+export const FOLGA = 8_000;
 
 /** O que um navio vai fazer neste turno. `casa` é do próprio campo no Escudo e não tem uso no Pulso. */
 export type Mira = { acao: Acao; casa: Casa; giro?: Giro };
 
 export type Salvo = {
-  v: 3;
+  v: 4;
   eventos: { de: Autor; m: MensagemJogo }[];
   segredos: Segredos[];
   rascunho: Peca[];
@@ -60,7 +59,7 @@ export class Partida {
     salvo?: Salvo | null,
   ) {
     this.salvo = salvo ?? {
-      v: 3,
+      v: 4,
       eventos: [],
       segredos: [],
       rascunho: this.sortear(),
@@ -148,9 +147,6 @@ export class Partida {
     if (acao === 'escudo' && !casasDoEscudo(this.frota, casa)) return 'O escudo não pode cobrir a própria Corveta.';
     const outras = this.salvo.miras.filter(([id]) => id !== navio);
     if (acao === 'padrao' && outras.some(([, m]) => m.acao === 'padrao' && indice(m.casa) === indice(casa))) return 'Outro navio já mira esta casa.';
-    if (this.estado.turno === 1 && outras.length >= LIMITE_TURNO_1) {
-      return `No primeiro turno, só ${LIMITE_TURNO_1} navios atiram.`;
-    }
     this.salvo.miras = [...outras, [navio, { acao, casa: { l: casa.l, c: casa.c }, ...(giro && { giro }) }]];
     this.concluir();
     return null;

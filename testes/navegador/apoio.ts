@@ -6,6 +6,8 @@ type Opcoes = BrowserContextOptions;
 
 async function abrir(browser: Browser, endereco: string, opcoes: Opcoes = {}): Promise<Page> {
   const contexto = await browser.newContext({ reducedMotion: 'reduce', ...opcoes });
+  // Sem os tiros no ar, os testes andam; os que tratam da animação pedem 'no-preference'.
+  if (opcoes.reducedMotion !== 'no-preference') await contexto.addInitScript(() => localStorage.setItem('batalha-naval:animacao', localStorage.getItem('batalha-naval:animacao') ?? 'nao'));
   const pagina = await contexto.newPage();
   await pagina.goto(endereco);
   return pagina;
@@ -68,9 +70,9 @@ export async function passar(p: Page): Promise<void> {
 /** Quem começa acerta tudo; o outro só passa a vez. */
 export async function jogarAteOFim(vence: Page, perde: Page): Promise<void> {
   const alvos = await casasDosNavios(perde);
-  for (let turno = 1; alvos.length; turno++) {
+  while (alvos.length) {
     await daVez(vence);
-    for (const nome of alvos.splice(0, turno === 1 ? 3 : 6)) await casa(vence, 'Tabuleiro inimigo', nome).click();
+    for (const nome of alvos.splice(0, 6)) await casa(vence, 'Tabuleiro inimigo', nome).click();
     await atirar(vence);
     if (alvos.length) await passar(perde);
   }

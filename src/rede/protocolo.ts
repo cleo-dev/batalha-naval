@@ -5,7 +5,7 @@ import { ACOES, LADO, NAVIOS, TOTAL_CASAS, type NavioId } from '../regras/consta
 import { PECAS, type Casa, type Peca } from '../regras/pecas';
 import { ordemBemFormada, type CasaAtingida, type Efeito, type Ordem, type Resultado } from '../regras/salva';
 
-export const VERSAO_PROTOCOLO = 3;
+export const VERSAO_PROTOCOLO = 4;
 export const TAMANHO_MAXIMO = 64 * 1024;
 export const NOME_MAXIMO = 20;
 export const TOTAL_RETRATOS = 8;

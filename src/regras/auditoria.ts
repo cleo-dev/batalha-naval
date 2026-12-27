@@ -31,7 +31,7 @@ export function divergencias(frota: Peca[], escudos: ReadonlyMap<number, Casa>, 
           else certo = false;
         }
       }
-      aposAtacar(energia, turno, vivos, ordens, resultado.efeitos);
+      aposAtacar(energia, vivos, ordens, resultado.efeitos);
     } else {
       const antes = new Set(defesa.atingidas);
       certo = JSON.stringify(resolver(defesa, ordens, acaso)) === JSON.stringify(resultado);

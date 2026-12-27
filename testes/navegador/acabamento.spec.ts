@@ -126,3 +126,34 @@ test('T-67: os sons tocam depois de um gesto, e o mudo vale e é lembrado', asyn
   await ana.reload();
   await expect(ana.getByRole('button', { name: 'Som desligado' })).toBeVisible();
 });
+
+test('T-68: o tracejado aparece ao mirar e o tiro voa mesmo com as animações do sistema desligadas', async ({ browser }) => {
+  const [ana] = await comecar(browser);
+  await expect(ana.locator('canvas.trajetos')).toHaveCount(1);
+  /** Pontos pintados de laranja ou petróleo na faixa entre o tabuleiro e os cartões. */
+  const pintados = () =>
+    ana.evaluate(() => {
+      const tela = document.querySelector<HTMLCanvasElement>('canvas.trajetos')!;
+      const { data } = tela.getContext('2d')!.getImageData(0, 0, tela.width, tela.height);
+      let n = 0;
+      for (let p = 3; p < data.length; p += 4) if (data[p]! > 100) n++;
+      return n;
+    });
+  await ana.mouse.move(5, 5);
+  await expect.poll(pintados).toBe(0);
+  await casa(ana, 'Tabuleiro inimigo', 'F6').hover();
+  await expect.poll(pintados).toBeGreaterThan(800);
+  const previa = await pintados();
+  for (const nome of ['F6', 'C11', 'K3']) await casa(ana, 'Tabuleiro inimigo', nome).click();
+  await expect.poll(pintados).toBeGreaterThan(previa * 1.8);
+
+  // A escolha do jogo vale mais que a do sistema, que aqui pede menos movimento.
+  await ana.getByRole('button', { name: 'Como jogar' }).click();
+  await ana.getByRole('button', { name: 'Animação dos tiros desligada' }).click();
+  await ana.getByRole('button', { name: 'Fechar' }).click();
+  expect(await ana.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await atirar(ana);
+  await expect(ana.locator('canvas.disparos')).toBeVisible();
+  await expect(ana.getByRole('status')).toHaveText('Tiros no ar…');
+  await expect(ana.getByRole('status')).toHaveText(/F6 (água|acerto)/);
+});

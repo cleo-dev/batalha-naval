@@ -15,7 +15,8 @@ Cada etapa termina com algo jogável ou verificável. Só avançar quando o crit
 Vem cedo porque é o maior risco do projeto.
 
 - [x] Criar sala, entrar pelo link e trocar mensagens.
-- [ ] Testar entre casas diferentes e com um lado no 4G.
+- [x] Testar a conexão em partida real, sem problemas (confirmado em 26/12/2026).
+- [ ] Testar com um lado no 4G.
 
 **Pronto quando:** dois amigos em redes diferentes se conectarem. Se falhar com frequência, decidir pelo TURN ou por um servidor antes de seguir.
 

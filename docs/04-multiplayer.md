@@ -22,7 +22,7 @@ O link é a chave da sala: quem o tiver pode entrar enquanto houver vaga.
 Texto JSON, em canal confiável e ordenado:
 
 ```json
-{ "v": 3, "seq": 12, "tipo": "ataque", "dados": { } }
+{ "v": 4, "seq": 12, "tipo": "ataque", "dados": { } }
 ```
 
 - `v`: versão do protocolo. Versões diferentes geram `recusa` com o pedido de recarregar a página.

@@ -1,4 +1,5 @@
-// Todos os sons são sintetizados na hora, sem arquivos. Nada toca antes do primeiro gesto do jogador.
+// Cada som vem de um arquivo de src/sons (ver LEIA-ME.md de lá) ou, sem arquivo, é sintetizado na hora.
+// Nada toca antes do primeiro gesto do jogador.
 
 import { el } from './dom';
 
@@ -123,6 +124,36 @@ export const SONS: Record<NomeDoSom, (ctx: BaseAudioContext, saida: AudioNode, t
   },
 };
 
+const ARQUIVOS = import.meta.glob<string>('../sons/*.{mp3,ogg,wav,m4a}', { eager: true, query: '?url', import: 'default' });
+/** Gravações já prontas para tocar. `disparo-2.mp3` é uma variação de `disparo.mp3`. */
+const gravados = new Map<string, AudioBuffer[]>();
+
+async function carregarGravados(c: AudioContext): Promise<void> {
+  await Promise.all(
+    Object.entries(ARQUIVOS).map(async ([caminho, url]) => {
+      const nome = /([a-z]+)(?:-\d+)?\.\w+$/.exec(caminho)?.[1];
+      if (!nome) return;
+      try {
+        const buffer = await c.decodeAudioData(await (await fetch(url)).arrayBuffer());
+        gravados.set(nome, [...(gravados.get(nome) ?? []), buffer]);
+      } catch {
+        // Arquivo que o navegador não lê: fica o som sintetizado.
+      }
+    }),
+  );
+}
+
+function tocarGravado(c: AudioContext, saida: AudioNode, nome: string, t: number): number {
+  const opcoes = gravados.get(nome);
+  if (!opcoes) return 0;
+  const fonte = c.createBufferSource();
+  fonte.buffer = opcoes[Math.floor(Math.random() * opcoes.length)]!;
+  fonte.playbackRate.value = 0.96 + Math.random() * 0.08; // repetido, não soa idêntico
+  fonte.connect(saida);
+  fonte.start(t);
+  return (fonte.buffer.duration / 0.96) * 1000;
+}
+
 let ajuste = lerAjuste();
 let ctx: AudioContext | undefined;
 let geral: GainNode | undefined;
@@ -136,6 +167,15 @@ function ligarMar(c: AudioContext, saida: AudioNode): GainNode {
   const ganho = c.createGain();
   ganho.gain.value = 0;
   ganho.connect(saida);
+  const gravado = gravados.get('mar')?.[0];
+  if (gravado) {
+    const fonte = c.createBufferSource();
+    fonte.buffer = gravado;
+    fonte.loop = true;
+    fonte.connect(ganho);
+    fonte.start();
+    return ganho;
+  }
   for (const [tipo, frequencia, q, nivelBase, onda, ciclo] of [['lowpass', 320, 0.5, 0.2, 0.1, 0.09], ['bandpass', 760, 3.5, 0.022, 0.018, 0.053]] as const) {
     const fonte = c.createBufferSource();
     fonte.buffer = ruido(c);
@@ -167,8 +207,11 @@ function acordar(): void {
     geral = ctx.createGain();
     geral.gain.value = nivel();
     geral.connect(limite);
-    mar = ligarMar(ctx, geral);
-    ambiente(querMar);
+    const [c, g] = [ctx, geral];
+    void carregarGravados(c).then(() => {
+      mar = ligarMar(c, g);
+      ambiente(querMar);
+    });
   }
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
 }
@@ -192,8 +235,10 @@ export function tocar(...sons: (readonly [nome: NomeDoSom, atraso?: number, forc
     const saida = c.createGain();
     saida.gain.value = forca;
     saida.connect(grupo);
-    SONS[nome](c, saida, c.currentTime + 0.01 + atraso / 1000);
-    fim = Math.max(fim, atraso + 4_000);
+    const t = c.currentTime + 0.01 + atraso / 1000;
+    const dura = tocarGravado(c, saida, nome, t);
+    if (!dura) SONS[nome](c, saida, t);
+    fim = Math.max(fim, atraso + Math.max(4_000, dura + 200));
   }
   setTimeout(() => grupo.disconnect(), fim);
   return () => grupo.gain.setTargetAtTime(0, c.currentTime, 0.04);

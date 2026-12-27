@@ -1,4 +1,5 @@
 import type { Partida } from '../partida/partida';
+import { el } from './dom';
 
 export type Vista = {
   raiz: HTMLElement;
@@ -21,8 +22,38 @@ export type Contexto = {
 };
 
 export const telaPequena = matchMedia('(max-width: 899px)');
-export const movimentoReduzido = matchMedia('(prefers-reduced-motion: reduce)');
 export const toque = matchMedia('(pointer: coarse)');
+
+const CHAVE_ANIMACAO = 'batalha-naval:animacao';
+
+/**
+ * O tiro no ar mostra de onde veio e aonde vai, então aparece mesmo com as animações do sistema desligadas
+ * (muita gente desliga no Windows sem pensar em jogos). Quem não quiser desliga no próprio jogo.
+ */
+export function animado(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_ANIMACAO) !== 'nao';
+  } catch {
+    return true;
+  }
+}
+
+export function botaoDeAnimacao(): HTMLButtonElement {
+  const botao = el('button', {
+    type: 'button',
+    click: () => {
+      try {
+        localStorage.setItem(CHAVE_ANIMACAO, animado() ? 'nao' : 'sim');
+      } catch {
+        // Sem armazenamento, fica o padrão.
+      }
+      mostrar();
+    },
+  });
+  const mostrar = () => (botao.textContent = animado() ? 'Animação dos tiros ligada' : 'Animação dos tiros desligada');
+  mostrar();
+  return botao;
+}
 
 const CHAVE_VISTA = 'batalha-naval:vista';
 

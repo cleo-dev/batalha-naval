@@ -45,19 +45,17 @@ describe('áreas', () => {
 describe('energia', () => {
   it('T-14 e T-15: teto de 1000; quem espera ganha 75, os afundados não', () => {
     const e = { ...semEnergia(), cruzador: 950 };
-    aposAtacar(e, 3, ['cruzador', 'fragata'], [], []);
+    aposAtacar(e, ['cruzador', 'fragata'], [], []);
     expect(e).toMatchObject({ cruzador: 1000, fragata: 75, corveta: 0 });
-    aposAtacar(e, 1, ['fragata'], [], []);
-    expect(e.fragata).toBe(75); // R-08: no primeiro turno não há bônus
-    expect(ordensValidas([especial('artilharia', 5, 5)], 3, NAVIOS, () => false, { ...e, cruzador: 49 })).toBe(false);
-    expect(ordensValidas([especial('artilharia', 5, 5)], 3, NAVIOS, () => false, e)).toBe(true);
+    expect(ordensValidas([especial('artilharia', 5, 5)], NAVIOS, () => false, { ...e, cruzador: 49 })).toBe(false);
+    expect(ordensValidas([especial('artilharia', 5, 5)], NAVIOS, () => false, e)).toBe(true);
   });
 
   it('T-16: primeiro acerto em navio ou boia 200, os demais 75; o especial é pago', () => {
     const d = novaDefesa(FROTA);
     const e = { ...semEnergia(), cruzador: 50 };
     const ordens = [especial('artilharia', 0, 0), ordem('fragata', 13, 13)];
-    aposAtacar(e, 3, NAVIOS, ordens, atacar(d, ordens).efeitos);
+    aposAtacar(e, NAVIOS, ordens, atacar(d, ordens).efeitos);
     expect(e).toMatchObject({ cruzador: 200 + 3 * 75, fragata: 200, corveta: 75 });
   });
 
@@ -81,7 +79,7 @@ describe('energia', () => {
     const ordens = [ordem('fragata', 7, 1)];
     const { efeitos } = atacar(d, ordens);
     const [ataque, defesa] = [semEnergia(), semEnergia()];
-    aposAtacar(ataque, 3, ['fragata'], ordens, efeitos);
+    aposAtacar(ataque, ['fragata'], ordens, efeitos);
     aposDefender(defesa, FROTA, new Set(), efeitos);
     expect([ataque, defesa]).toEqual([semEnergia(), semEnergia()]);
   });
@@ -123,7 +121,7 @@ describe('especiais', () => {
   it('T-28: o Míssil atinge as 21 casas e exige a posição da Fragata', () => {
     expect(atacar(novaDefesa(FROTA), [especial('missil', 10, 8)]).efeitos[0]!.casas).toHaveLength(21);
     const { fragata: _f, ...sem } = especial('missil', 10, 8);
-    expect(ordensValidas([sem], 3, NAVIOS, () => false, null)).toBe(false);
+    expect(ordensValidas([sem], NAVIOS, () => false, null)).toBe(false);
   });
 
   it('T-29: Torpedo ignora boia e destroços, para no navio vivo e fura o escudo', () => {

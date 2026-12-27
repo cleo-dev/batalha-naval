@@ -16,7 +16,7 @@
 | T-03 | R-04 | Navios encostados: aceitos. Sobrepostos ou fora do tabuleiro: recusados |
 | T-04 | R-05, R-06 | Prazo zera com peça na mão: volta à última posição válida e fica pronto |
 | T-05 | R-07 | Mesmos números geram o mesmo sorteio nos dois lados; a revanche inverte |
-| T-06 | R-08 | Turno 1 com 4 ordens: recusado. Com 3: aceito, e os outros 3 navios ficam sem +75 |
+| T-06 | R-08 | Turno 1 com 6 ordens: aceito |
 | T-07 | R-09, R-10 | Porta-Aviões e Cruzador usam especiais na mesma salva: aceito. Duas ordens do mesmo navio: recusado |
 | T-08 | R-11 | Tempo zera com 2 miras e 1 especial sem alvo: 2 ordens saem. Sem mira: `ordens` vazio e a vez passa |
 | T-09 | R-12 | Ordens embaralhadas são resolvidas do maior para o menor navio |
@@ -67,6 +67,7 @@
 - **T-52** Deixar o tempo zerar com e sem miras.
 - **T-53** Partida completa só pelo teclado.
 - **T-54** Vista plana em tela de 360 px: mirar, ajustar na lupa e fixar.
+- **T-68** Ao mirar, o tracejado liga o navio ao alvo; e o tiro aparece mesmo com as animações do sistema desligadas, a menos que se desligue no jogo.
 - **T-55** Com animação, o resultado só aparece quando o tiro cai.
 - **T-56** Os 12 especiais em uma partida real, com recarga no meio e conferência certa.
 - **T-58** Na vista isométrica, clicar em qualquer parte visível de uma peça, até no mastro, escolhe essa peça.

@@ -33,7 +33,7 @@ Fonte da verdade das regras. O código em `src/regras/` implementa este document
 ## 3. Turno
 
 - **R-07 [A]** Um sorteio define quem começa. Na revanche, começa quem não começou a anterior.
-- **R-08 [A]** No turno 1, quem começa atira com **no máximo 3 navios**, à sua escolha. Nesse turno, os navios que não atirarem não ganham o bônus da R-19.
+- **R-08 [A]** Não há limite no primeiro turno: todos os navios vivos podem agir em qualquer turno. (Até a versão 3, quem começava atirava com 3 navios; retirado depois de jogar.)
 - **R-09 [O]** Em cada turno, cada navio vivo faz **uma** ação: ataque padrão, um especial ou nada. Navios diferentes podem usar especiais no mesmo turno. Boias não agem.
 - **R-10 [O]** O jogador mira tudo e depois dispara a salva inteira com "Atirar". Só então vê os resultados.
 - **R-11 [A]** O turno dura **60 s**. Ao zerar:
@@ -134,5 +134,5 @@ Todos os valores [C] ficam em `src/regras/constantes.ts`. Observar nas primeiras
 
 1. Duração: a meta é de 10 a 15 minutos.
 2. Foguetes: em média, 11 das 37 casas por 400 de energia. Pode estar barato demais.
-3. Vantagem de quem começa: se passar de 55% das vitórias em 40 partidas ou mais, rever a R-08.
+3. Vantagem de quem começa: sem o limite antigo da R-08, ela é maior. O sorteio e a revanche alternada compensam entre partidas; se passar de 55% das vitórias em 40 partidas ou mais, pensar em outra compensação, como energia inicial para o segundo.
 4. Radar: custa mais que o Satélite e informa menos por casa. Só compensa se a área for bem maior.

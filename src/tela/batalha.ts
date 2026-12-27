@@ -1,11 +1,11 @@
 import { vivosDe, type LanceDe } from '../partida/estado';
 import { areaDe, percurso, SENTIDOS, type Giro, type Sentido } from '../regras/areas';
-import { ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, LIMITE_TURNO_1, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, type Acao, type NavioId } from '../regras/constantes';
+import { ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, type Acao, type NavioId } from '../regras/constantes';
 import { casaDe, casasDa, dentro, indice, nomeDaCasa, type Casa } from '../regras/pecas';
 import { ordenar, type Efeito, type Ordem } from '../regras/salva';
 import type { Mira } from '../partida/partida';
 import { botaoDeAjuda } from './ajuda';
-import { animarSalva, cronometrar, sonsDaSalva } from './disparos';
+import { animarSalva, cronometrar, mostrarTrajetos, sonsDaSalva, type Trajeto } from './disparos';
 import { el } from './dom';
 import { ligarLupa } from './lupa';
 import { imagemDaPeca } from './navios';
@@ -13,9 +13,9 @@ import { meuQuadro, quadroInimigo } from './quadros';
 import { retratoDe } from './retratos';
 import { controleDeSom, tocar } from './som';
 import { Tabuleiro } from './tabuleiro';
-import { alternarVista, confirmarNoBotao, movimentoReduzido, relogio, telaPequena, toque, vistaPlana, type Contexto, type Vista } from './vista';
+import { alternarVista, animado, confirmarNoBotao, relogio, telaPequena, toque, vistaPlana, type Contexto, type Vista } from './vista';
 
-const PAUSA = 1_100; // para ver onde os tiros caíram antes de trocar o destaque
+const PAUSA = 1_500; // para ver onde os tiros caíram antes de trocar o destaque
 
 export function descreverLance({ autor, ordens, porTempo, resultado }: LanceDe, rival: string): string {
   const quem = autor === 'eu' ? 'Você' : rival;
@@ -170,7 +170,7 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   });
 
   const semMira = () => vivosDe(partida.estado, 'eu').find((id) => !partida.miras.has(id)) ?? null;
-  const maximo = () => Math.min(vivosDe(partida.estado, 'eu').length, partida.estado.turno === 1 ? LIMITE_TURNO_1 : 6);
+  const maximo = () => vivosDe(partida.estado, 'eu').length;
 
   const acaoDe = (id: NavioId): Acao => escolhas.get(id) ?? partida.miras.get(id)?.acao ?? 'padrao';
   const tipoDe = (acao: Acao) => (acao === 'padrao' ? 'casa' : ESPECIAIS[acao].mira);
@@ -211,6 +211,40 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
   /** Onde o número da mira aparece: o torpedo é marcado na entrada do tabuleiro. */
   const casaDaMira = ({ acao, casa, giro }: Mira): number | null =>
     acao === 'pulso' || acao === 'escudo' ? null : acao === 'torpedo' ? percurso(casa, giro as Sentido)[0]! : indice(casa);
+
+  const saidaDe = (navio: NavioId) => {
+    const q = botoes.find((b) => b.id === navio)!.botao.getBoundingClientRect();
+    return { x: q.left + q.width / 2, y: Math.min(q.top + 24, innerHeight + 30) };
+  };
+  const ladoDe = (tabuleiro: Tabuleiro) => tabuleiro.raiz.querySelector<HTMLElement>('.plano')!.offsetWidth / 14;
+
+  /** Os tracejados da mira: um por navio com alvo, mais o do navio escolhido até o ponteiro. */
+  function trajetos(): Trajeto[] {
+    if (!partida.minhaVez || destaque !== 'inimigo' || Date.now() < noArAte) return [];
+    const traco = (navio: NavioId, acao: Acao, casa: Casa, giro: Giro | undefined, previa: boolean): Trajeto[] => {
+      if (acao === 'pulso' || acao === 'escudo') return [];
+      const informa = ['radar', 'sonar', 'satelite'].includes(acao);
+      if (acao !== 'torpedo') {
+        const area = areaDe(acao, casa, giro).map((i) => inimigo.pontoDaCasa(i));
+        const soma = area.reduce((s, p) => ({ x: s.x + p.x, y: s.y + p.y }), { x: 0, y: 0 });
+        return [{ de: saidaDe(navio), ate: { x: soma.x / area.length, y: soma.y / area.length }, informa, previa }];
+      }
+      const linha = percurso(casa, giro as Sentido);
+      return [{ de: inimigo.pontoDaCasa(linha[0]!), ate: inimigo.pontoDaCasa(linha.at(-1)!), reta: true, previa }];
+    };
+    const lista = [...partida.miras].flatMap(([navio, m]) => traco(navio, m.acao, m.casa, m.giro, false));
+    const alvo = cursor !== null ? casaDe(cursor) : sobre?.tabuleiro === 'inimigo' ? sobre.casa : null;
+    if (alvo && selecionado && !partida.miras.has(selecionado)) {
+      const acao = acaoDe(selecionado);
+      lista.push(...traco(selecionado, acao, alvo, giroDe(acao), true));
+    }
+    return lista;
+  }
+  let tracando: (() => void) | undefined;
+  inimigo.raiz.addEventListener('pointerleave', () => {
+    sobre = null;
+    if (partida.minhaVez) atualizar();
+  });
 
   function areaEm(qual: 'inimigo' | 'meu'): Set<number> {
     const daqui = (acao: Acao) => acao !== 'padrao' && acao !== 'pulso' && (acao === 'escudo') === (qual === 'meu');
@@ -301,7 +335,7 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     selecionado = estado.vez === 'eu' ? semMira() : null;
     const proximo = estado.vez === 'eu' ? 'inimigo' : 'meu';
     clearTimeout(troca);
-    if (!estado.lances.length || movimentoReduzido.matches) destaque = proximo;
+    if (!estado.lances.length || !animado()) destaque = proximo;
     else troca = setTimeout(() => destacar(proximo), Math.max(0, noArAte - Date.now()) + PAUSA);
   }
 
@@ -334,7 +368,10 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     const salva = cronometrar(lance.ordens, lance.resultado.efeitos);
     if (!salva.total) return;
     calar = tocar(...sonsDaSalva(salva));
-    if (movimentoReduzido.matches || document.hidden) return;
+    if (!animado() || document.hidden) {
+      raiz.classList.add('pulada');
+      return;
+    }
 
     const meuTiro = lance.autor === 'eu';
     destaque = meuTiro ? 'inimigo' : 'meu';
@@ -346,12 +383,15 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
       raiz,
       salva,
       ({ efeito }, n) => {
-        if (!meuTiro) return { x: innerWidth * (0.12 + 0.13 * n), y: -30 }; // vem de fora, sem entregar a posição
-        const q = botoes.find((b) => b.id === efeito.navio)!.botao.getBoundingClientRect();
-        return { x: q.left + q.width / 2, y: Math.min(q.top + 24, innerHeight + 30) };
+        if (meuTiro) return saidaDe(efeito.navio);
+        // O do rival vem do alto do mapa, espalhado, sem entregar a posição do navio.
+        const [a, b] = [alvo.pontoDaCasa(0), alvo.pontoDaCasa(13)];
+        const x = Math.abs(a.y - b.y) < 4 ? (a.x + b.x) / 2 : a.x;
+        const lado = ladoDe(alvo);
+        return { x: x + (n - (salva.tiros.length - 1) / 2) * lado * 2.4, y: a.y - lado * 1.6 };
       },
       (i) => alvo.pontoDaCasa(i),
-      () => alvo.raiz.querySelector<HTMLElement>('.plano')!.offsetWidth / 14,
+      () => ladoDe(alvo),
     );
     fimDaSalva = setTimeout(() => {
       atrasos = undefined;
@@ -369,6 +409,10 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
     const vivos = vivosDe(estado, 'eu');
 
     const plana = vistaPlana();
+    if (raiz.isConnected && !raiz.querySelector('.trajetos')) {
+      tracando?.();
+      tracando = mostrarTrajetos(raiz, trajetos, () => ladoDe(inimigo), animado);
+    }
     raiz.dataset.destaque = destaque;
     raiz.dataset.vez = minhaVez ? 'eu' : 'rival';
     capitaes.eu.classList.toggle('espera', !minhaVez);
@@ -400,8 +444,8 @@ export function telaBatalha({ partida, rival, retrato, conectado }: Contexto): V
       : ultimo
       ? descreverLance(ultimo, rival())
       : minhaVez
-        ? `Você começa. No primeiro turno, só ${LIMITE_TURNO_1} navios atiram.`
-        : `${rival()} começa, com ${LIMITE_TURNO_1} navios.`;
+        ? 'Você começa.'
+        : `${rival()} começa.`;
 
     for (; !noAr && lancesVistos < estado.lances.length; lancesVistos++) {
       const lance = estado.lances[lancesVistos]!;

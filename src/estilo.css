@@ -578,7 +578,8 @@ main.jogando {
   filter: brightness(0.75) drop-shadow(0 0 3px var(--laranja)) drop-shadow(0 0 5px var(--laranja));
 }
 
-.disparos {
+.disparos,
+.trajetos {
   position: fixed;
   z-index: 1; /* sobre a baía, sob os painéis */
   inset: 0;
@@ -1187,6 +1188,9 @@ main.jogando {
 }
 
 .ajustes {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
   max-width: 340px;
   margin-bottom: 32px;
 }
@@ -1593,18 +1597,22 @@ main.jogando {
   }
 }
 
+/* O tiro no ar continua, porque informa; o que é só enfeite para. */
 @media (prefers-reduced-motion: reduce) {
-  .fogo,
+  .fogo {
+    animation: aparecer 0.01s var(--atraso, 0ms) backwards;
+  }
+
   .peca.afundando,
   .tempo.urgente {
     animation: none;
   }
 
-  .posicionar .peca:not(.solta) {
-    transition: none;
+  .nova::after {
+    animation-duration: 0.01s;
   }
 
-  .nova::after {
-    animation: none;
+  .posicionar .peca:not(.solta) {
+    transition: none;
   }
 }

@@ -103,7 +103,7 @@ const jaAtingida = (e: Estado, alvoDe: Autor) => (i: number) =>
   alvoDe === 'eu' ? e.defesa.atingidas.has(i) : e.visao.marcas[i] !== null;
 
 export function ordensPermitidas(e: Estado, autor: Autor, ordens: readonly Ordem[]): boolean {
-  return ordensValidas(ordens, e.turno, vivosDe(e, autor), jaAtingida(e, outro(autor)), autor === 'eu' ? e.energia : null);
+  return ordensValidas(ordens, vivosDe(e, autor), jaAtingida(e, outro(autor)), autor === 'eu' ? e.energia : null);
 }
 
 /**
@@ -186,7 +186,7 @@ export function aplicar(
       const { ordens, porTempo } = pendente;
       e.lances.push({ turno, autor: pendente.autor, porTempo, ordens, resultado, numeros: [pendente.numero, numero] });
       if (autor === 'eu') aposDefender(e.energia, e.defesa.frota, atingidasAntes, resultado.efeitos);
-      else aposAtacar(e.energia, turno, vivosDe(e, 'eu'), ordens, resultado.efeitos);
+      else aposAtacar(e.energia, vivosDe(e, 'eu'), ordens, resultado.efeitos);
       e.vazios[pendente.autor] = pendente.porTempo && !pendente.ordens.length ? e.vazios[pendente.autor] + 1 : 0;
       if (resultado.fim) terminar(e, pendente.autor, 'frota');
       else passarVez(e, ordens.some((o) => o.acao === 'pulso'));

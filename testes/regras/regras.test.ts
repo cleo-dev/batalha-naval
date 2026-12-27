@@ -37,14 +37,12 @@ describe('peças e posicionamento', () => {
 
 describe('salva', () => {
   it('T-06, T-07 e T-11: limites das ordens', () => {
-    const quatro = NAVIOS.slice(0, 4).map((id, i) => ordem(id, 1, i));
-    expect(ordensValidas(quatro, 1, NAVIOS, nada, null)).toBe(false);
-    expect(ordensValidas(quatro.slice(1), 1, NAVIOS, nada, null)).toBe(true);
-    expect(ordensValidas(quatro, 2, NAVIOS, nada, null)).toBe(true);
-    expect(ordensValidas([ordem('corveta', 0, 0), ordem('corveta', 0, 1)], 2, NAVIOS, nada, null)).toBe(false);
-    expect(ordensValidas([ordem('corveta', 0, 0), ordem('fragata', 0, 0)], 2, NAVIOS, nada, null)).toBe(false);
-    expect(ordensValidas([ordem('corveta', 0, 0)], 2, ['fragata'], nada, null)).toBe(false);
-    expect(ordensValidas([ordem('corveta', 0, 0)], 2, NAVIOS, (i) => i === 0, null)).toBe(false);
+    const todos = NAVIOS.map((id, i) => ordem(id, 1, i));
+    expect(ordensValidas(todos, NAVIOS, nada, null)).toBe(true);
+    expect(ordensValidas([ordem('corveta', 0, 0), ordem('corveta', 0, 1)], NAVIOS, nada, null)).toBe(false);
+    expect(ordensValidas([ordem('corveta', 0, 0), ordem('fragata', 0, 0)], NAVIOS, nada, null)).toBe(false);
+    expect(ordensValidas([ordem('corveta', 0, 0)], ['fragata'], nada, null)).toBe(false);
+    expect(ordensValidas([ordem('corveta', 0, 0)], NAVIOS, (i) => i === 0, null)).toBe(false);
   });
 
   it('T-09: resolve do maior para o menor navio', () => {
@@ -53,7 +51,7 @@ describe('salva', () => {
   });
 
   it('T-10: casa vizinha a um acerto continua livre', () => {
-    expect(ordensValidas([ordem('corveta', 11, 1)], 3, NAVIOS, (i) => i === indice({ l: 11, c: 0 }), null)).toBe(true);
+    expect(ordensValidas([ordem('corveta', 11, 1)], NAVIOS, (i) => i === indice({ l: 11, c: 0 }), null)).toBe(true);
   });
 
   it('T-12: a Corveta só afunda no segundo acerto', () => {

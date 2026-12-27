@@ -36,7 +36,6 @@ export const NOMES: Record<PecaId, string> = {
 
 export const TEMPO_POSICIONAR = 90_000; // R-05
 export const TEMPO_TURNO = 60_000; // R-11
-export const LIMITE_TURNO_1 = 3; // R-08
 export const VAZIOS_PARA_ENCERRAR = 3; // R-44
 export const AUSENCIA_MAXIMA = 180_000; // R-45
 

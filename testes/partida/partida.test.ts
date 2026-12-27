@@ -41,18 +41,15 @@ describe('partida entre dois lados', () => {
     expect(m.lados[0]!.estado.fase).toBe('batalha');
   });
 
-  it('T-06: no primeiro turno só três navios miram', () => {
+  it('T-06: os seis navios atiram já no primeiro turno', () => {
     const m = mesa().comecar();
-    const p = m.lados[m.daVez]!;
-    expect(NAVIOS.map((id, i) => p.mirar(id, casaDe(i)))).toEqual([
-      null,
-      null,
-      null,
-      ...Array(3).fill('No primeiro turno, só 3 navios atiram.'),
-    ]);
-    p.desmirar('cruzador');
-    expect(p.mirar('corveta', casaDe(50))).toBeNull();
-    expect(p.mirar('fragata', casaDe(50))).not.toBeNull();
+    const lado = m.daVez;
+    const p = m.lados[lado]!;
+    expect(NAVIOS.map((id, i) => p.mirar(id, casaDe(i)))).toEqual(Array(6).fill(null));
+    p.atirar();
+    m.entregar();
+    expect(m.daVez).toBe(1 - lado);
+    expect(m.lados[1 - lado]!.estado.lances[0]!.ordens).toHaveLength(6);
   });
 
   it('T-08: ao zerar, dispara o que foi mirado; sem mira, passa a vez', () => {
@@ -179,7 +176,7 @@ describe('partida entre dois lados', () => {
     const m = mesa().comecar();
     const vez = m.daVez;
     const seq = (JSON.parse(m.memoria[vez]!) as Salvo).eventos.filter((e) => e.de === 'rival').length + 1;
-    m.lados[vez]!.receber({ v: 3, seq, tipo: 'ataque', dados: { turno: 1, porTempo: false, numero: '0'.repeat(64), ordens: [] } });
+    m.lados[vez]!.receber({ v: 4, seq, tipo: 'ataque', dados: { turno: 1, porTempo: false, numero: '0'.repeat(64), ordens: [] } });
     expect(m.lados[vez]!.estado.fim).toEqual({ vencedor: null, motivo: 'invalida' });
   });
 

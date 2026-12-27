@@ -128,10 +128,11 @@ Em uma tela de 360 px, o tabuleiro isométrico deixa cada casa com cerca de 26x1
 
 ## 8. Animação e som
 
-- A salva é mostrada em sequência, na ordem da R-12, em no máximo 5 s no total. Um clique pula.
+- A salva é mostrada em sequência, na ordem da R-12, em cerca de 6 s no total. Um clique pula.
 - Tiro: arco, impacto e marca em forma de pincelada. Navio afundado: a tinta "escorre" e vira destroços.
-- Com `prefers-reduced-motion`, os resultados aparecem de uma vez, sem tremor nem pulso.
-- Sons: mar e vento de fundo, disparo, água, impacto, naufrágio, radar, início da vez, alerta de tempo. Tudo é sintetizado na hora em `src/tela/som.ts`, sem arquivos. O mudo está em todas as telas da partida; na batalha, o volume fica em "Como jogar".
+- Ao mirar, um tracejado liga cada navio ao alvo, com os traços correndo no sentido do tiro. No ar, o caminho que falta aparece fraco, o percorrido fica forte, e o alvo e a área ficam marcados até o impacto.
+- O tiro no ar informa, então aparece mesmo com `prefers-reduced-motion`; só tremor, pulso e balanço param. "Animação dos tiros" em "Como jogar" desliga tudo e mostra o resultado na hora.
+- Sons: mar e vento de fundo, disparo, água, impacto, naufrágio, radar, início da vez, alerta de tempo. Cada som usa o arquivo de mesmo nome em `src/sons/`, se houver; senão, é sintetizado em `src/tela/som.ts`. O mudo está em todas as telas da partida; na batalha, o volume fica em "Como jogar".
 
 ## 9. Acessibilidade
 

@@ -1,11 +1,12 @@
 // "Como jogar": regras resumidas e catálogo de especiais, com os desenhos tirados das próprias regras.
 
 import { areaDe } from '../regras/areas';
-import { BONUS_ACERTO, BONUS_AGUA_PERTO, BONUS_ESPERA, BONUS_PRIMEIRO_ACERTO, ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, LIMITE_TURNO_1, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, TIROS_DO_ESCUDO, type EspecialId } from '../regras/constantes';
+import { BONUS_ACERTO, BONUS_AGUA_PERTO, BONUS_ESPERA, BONUS_PRIMEIRO_ACERTO, ENERGIA_MAXIMA, ESPECIAIS, especiaisDe, NAVIOS, NOMES, TAMANHOS, TEMPO_TURNO, TIROS_DO_ESCUDO, type EspecialId } from '../regras/constantes';
 import { indice } from '../regras/pecas';
 import { el } from './dom';
 import { imagemDaPeca } from './navios';
 import { controleDeSom } from './som';
+import { botaoDeAnimacao } from './vista';
 
 const CENTRO = { l: 6, c: 6 };
 
@@ -37,7 +38,6 @@ export function abrirAjuda(): void {
         topico(
           'A vez',
           'Cada navio vivo pode atirar uma vez: escolha o navio, a ação e a casa. No fim, clique em “Atirar”.',
-          `No primeiro turno, só ${LIMITE_TURNO_1} navios atiram.`,
           `Você tem ${TEMPO_TURNO / 1000} segundos. Se o tempo acabar, sai o que já estava mirado; sem mira, a vez passa.`,
           'As 3 boias enganam: contam como acerto, mas não valem para vencer.',
         ),
@@ -56,7 +56,7 @@ export function abrirAjuda(): void {
           'Clicar na tela pula a animação dos tiros.',
         ),
       ),
-      el('div', { class: 'ajustes' }, controleDeSom()),
+      el('div', { class: 'ajustes' }, controleDeSom(), botaoDeAnimacao()),
       el('h3', {}, 'Navios e especiais'),
       el(
         'ul',

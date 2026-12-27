@@ -24,7 +24,6 @@ const somar = (energia: Energia, id: NavioId, quanto: number) => {
 /** Quem atacou: paga os especiais, ganha pelos acertos e pela espera. */
 export function aposAtacar(
   energia: Energia,
-  turno: number,
   vivos: readonly NavioId[],
   ordens: readonly Ordem[],
   efeitos: readonly Efeito[],
@@ -35,7 +34,6 @@ export function aposAtacar(
       if (casa.estado === 'acerto') somar(energia, navio, casa.primeiro ? BONUS_PRIMEIRO_ACERTO : BONUS_ACERTO);
     }
   }
-  if (turno === 1) return; // R-08
   for (const id of vivos) if (!ordens.some((o) => o.navio === id)) somar(energia, id, BONUS_ESPERA);
 }
 

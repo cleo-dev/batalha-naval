@@ -19,9 +19,9 @@ export default defineConfig({
   webServer: [
     { command: `npx peerjs --host 127.0.0.1 --port ${PORTA_PEER}`, port: PORTA_PEER },
     {
-      command: `npx vite --host 127.0.0.1 --port ${PORTA} --strictPort`,
+      command: 'node testes/navegador/servidor.mjs',
       port: PORTA,
-      env: { VITE_PEER_HOST: '127.0.0.1', VITE_PEER_PORT: String(PORTA_PEER) },
+      env: { PORTA: String(PORTA), VITE_PEER_HOST: '127.0.0.1', VITE_PEER_PORT: String(PORTA_PEER) },
     },
   ],
 });

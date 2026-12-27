@@ -93,6 +93,23 @@ for (const [vista, opcoes] of [['isométrica', {}], ['plana', { viewport: { widt
   });
 }
 
+for (const [vista, opcoes] of [['isométrica', {}], ['plana', { viewport: { width: 700, height: 900 } }]] as const) {
+  test(`T-63: na vista ${vista}, cada peça fica exatamente sobre as próprias casas`, async ({ browser }) => {
+    const ana = await naTela(browser, opcoes);
+    const pecas = (await frota(ana)).map((p) => ({ tipo: p.id.replace(/_\d$/, ''), casas: casasDa(p) }));
+    const desvios = await ana.evaluate((lista) => {
+      const centro = (e: Element) => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2] as const; };
+      const imagens = [...document.querySelectorAll<HTMLImageElement>('.posicionar .peca')].map((e) => ({ url: e.src, em: centro(e) }));
+      return lista.map(({ tipo, casas }) => {
+        const pontos = casas.map((i) => centro(document.querySelector(`.casa[data-i="${i}"]`)!));
+        const meio = [0, 1].map((k) => pontos.reduce((s, p) => s + p[k as 0 | 1], 0) / pontos.length);
+        return Math.min(...imagens.filter((x) => x.url.includes(`/${tipo}-`)).map((x) => Math.hypot(x.em[0] - meio[0]!, x.em[1] - meio[1]!)));
+      });
+    }, pecas);
+    expect(Math.max(...desvios)).toBeLessThan(3);
+  });
+}
+
 test('T-60: escolher e clicar em casa livre move; clicar de novo na peça gira', async ({ browser }) => {
   const ana = await naTela(browser);
   const antes = await frota(ana);

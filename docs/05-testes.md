@@ -4,7 +4,7 @@
 
 - **Regras (Vitest):** rápidos, sem navegador. Cobrem todas as regras de [01-regras.md](01-regras.md).
 - **Partida e protocolo (Vitest):** duas partidas ligadas por um canal falso, que pode atrasar, repetir e derrubar mensagens.
-- **Navegador (Playwright):** dois navegadores reais jogando entre si, com um servidor PeerJS local.
+- **Navegador (Playwright):** dois navegadores reais jogando entre si, com um servidor PeerJS local. Rodam sobre o jogo **compilado**, igual ao publicado, porque o compilador de CSS pode mudar o resultado.
 - **Manual:** arte, som, celular e redes de verdade.
 
 ## 2. Regras
@@ -72,6 +72,7 @@
 - **T-58** Na vista isométrica, clicar em qualquer parte visível de uma peça, até no mastro, escolhe essa peça.
 - **T-59** Arrastar nas duas vistas: a peça segue o ponteiro mesmo fora da grade, gira no caminho e nunca sobrepõe outra.
 - **T-60** Escolher e clicar em casa livre move; clicar de novo na peça gira.
+- **T-63** Nas duas vistas, cada peça fica exatamente sobre as próprias casas.
 - **T-61, T-62** (Vitest) Conversão entre tela e casa, e busca da vaga mais próxima.
 - **T-57** (etapa 5) Verificação automática de acessibilidade em todas as telas.
 

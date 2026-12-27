@@ -313,9 +313,9 @@ main.jogando {
 
 .plano {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
+  /* Sem `translate`: o compilador de CSS o descarta quando há `transform` na mesma regra. */
+  left: calc(50% - var(--lado) / 2);
+  top: calc(50% - var(--lado) / 2);
   width: var(--lado);
   height: var(--lado);
   background:
@@ -688,7 +688,6 @@ main.jogando {
 
 .batalha[data-destaque='inimigo'] .regiao:nth-of-type(2) .plano,
 .batalha[data-destaque='meu'] .regiao:nth-of-type(1) .plano {
-  translate: calc(50cqw - var(--lado) - 2px) -50%;
   box-shadow: none;
 }
 

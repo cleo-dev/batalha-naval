@@ -40,7 +40,7 @@ export function adiantarImagens(plana: boolean): void {
 
 const opacos = new Map<string, { lado: number; alfa: Uint8ClampedArray }>();
 
-/** Diz se há pintura no ponto (0 a 1) da imagem. */
+/** Diz se há casco no ponto (0 a 1) da imagem. A espuma em volta é meio transparente e não conta. */
 export function pintadoEm(imagem: HTMLImageElement, u: number, v: number): boolean {
   if (u < 0 || v < 0 || u >= 1 || v >= 1 || !imagem.complete || !imagem.naturalWidth) return false;
   const url = imagem.src;
@@ -54,5 +54,5 @@ export function pintadoEm(imagem: HTMLImageElement, u: number, v: number): boole
     mapa = { lado, alfa: pincel.getImageData(0, 0, lado, lado).data };
     opacos.set(url, mapa);
   }
-  return mapa.alfa[(Math.floor(v * mapa.lado) * mapa.lado + Math.floor(u * mapa.lado)) * 4 + 3]! > 90;
+  return mapa.alfa[(Math.floor(v * mapa.lado) * mapa.lado + Math.floor(u * mapa.lado)) * 4 + 3]! > 170;
 }

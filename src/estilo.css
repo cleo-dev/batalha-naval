@@ -307,6 +307,8 @@ main.jogando {
   background: none;
 }
 
+/* Sem a tela viva, o deslize fica mais leve sem os pontos. */
+.deslizando .baia::after,
 [data-mar] .baia::after {
   display: none;
 }
